@@ -1,6 +1,7 @@
 /**
  * 1:1 Port of SummaryImageExporter.kt to HTML5 Canvas
  * Renders a crisp 1080px-wide summary card image ready for LINE sharing or downloading.
+ * Supports circular profile pictures (avatarUrl) for members with automatic fallback to initial circle.
  */
 (function () {
   "use strict";
@@ -134,7 +135,72 @@
     ctx.restore();
   }
 
-  function drawAvatar(ctx, name, cx, cy, radius, helpers) {
+  function loadImageSafe(src) {
+    return new Promise((resolve) => {
+      if (!src || typeof src !== "string") {
+        resolve(null);
+        return;
+      }
+      const img = new Image();
+      if (!src.startsWith("data:")) {
+        img.crossOrigin = "anonymous";
+      }
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  async function preloadMemberAvatars(members) {
+    const map = new Map();
+    if (!Array.isArray(members)) return map;
+    await Promise.all(
+      members.map(async (m) => {
+        if (m && m.avatarUrl) {
+          const img = await loadImageSafe(m.avatarUrl);
+          if (img) {
+            if (m.id) map.set(m.id, img);
+            map.set(m.avatarUrl, img);
+          }
+        }
+      })
+    );
+    return map;
+  }
+
+  function drawAvatar(ctx, memberOrName, cx, cy, radius, helpers, avatarImageMap) {
+    const isObj = memberOrName && typeof memberOrName === "object";
+    const name = isObj ? memberOrName.name || "" : String(memberOrName || "");
+    const img =
+      isObj && avatarImageMap
+        ? avatarImageMap.get(memberOrName.id) ||
+          (memberOrName.avatarUrl ? avatarImageMap.get(memberOrName.avatarUrl) : null)
+        : null;
+
+    if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+
+      const diameter = radius * 2;
+      const scale = Math.max(diameter / img.naturalWidth, diameter / img.naturalHeight);
+      const drawW = img.naturalWidth * scale;
+      const drawH = img.naturalHeight * scale;
+      ctx.drawImage(img, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = "#E2E8F0";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
     const color = helpers.avatarColorFor(name);
     ctx.save();
     ctx.beginPath();
@@ -166,6 +232,8 @@
       } catch (_) {}
     }
 
+    const avatarImageMap = await preloadMemberAvatars(members);
+
     const measureCanvas = document.createElement("canvas");
     const mCtx = measureCanvas.getContext("2d");
 
@@ -196,14 +264,14 @@
       const amtText = `฿${helpers.formatAmount(transfer.amount)}`;
       mCtx.font = transferAmtFont;
       const amtWidth = mCtx.measureText(amtText).width;
-      const avatarsBlockW = 54 + 44 + 54 + 20;
+      const avatarsBlockW = 58 + 44 + 58 + 20;
       const innerWidth = CONTENT_WIDTH - 56;
       const textWidth = Math.max(180, innerWidth - avatarsBlockW - amtWidth - 20);
       const lineText = `${transfer.fromMember.name} โอนให้ ${transfer.toMember.name}`;
       const tLayout = wrapTextLines(mCtx, lineText, textWidth, transferTitleFont, 44);
       const rawPp = (transfer.toMember.promptPay || "").trim();
       const promptPayText = rawPp ? `พร้อมเพย์  ${helpers.formatPromptPay(rawPp)}` : null;
-      const topBlockH = Math.max(54, tLayout.height);
+      const topBlockH = Math.max(58, tLayout.height);
       const ppBlockH = promptPayText ? 14 + 46 : 0;
       const rowH = 26 + topBlockH + ppBlockH + 26;
       return {
@@ -235,14 +303,14 @@
       }
       mCtx.font = badgeFont;
       const badgeWidth = mCtx.measureText(badgeText).width + 38;
-      const nameAvailableW = Math.max(180, CONTENT_WIDTH - 56 - 20 - badgeWidth - 20);
+      const nameAvailableW = Math.max(180, CONTENT_WIDTH - 60 - 20 - badgeWidth - 20);
       const displayName =
         bal.member.headcount > 1
           ? `${bal.member.name} (${bal.member.headcount} คน)`
           : bal.member.name;
       const nLayout = wrapTextLines(mCtx, displayName, nameAvailableW, balNameFont, 44);
       const subText = `จ่าย ฿${helpers.formatAmount(bal.totalPaid)} · หาร ฿${helpers.formatAmount(bal.actualCost)}`;
-      const rowH = Math.max(58, nLayout.height + 6 + 36) + 28;
+      const rowH = Math.max(60, nLayout.height + 6 + 36) + 28;
       return {
         balance: bal,
         height: rowH,
@@ -265,7 +333,7 @@
       const amtText = `฿${helpers.formatAmount(exp.amount)}`;
       mCtx.font = expAmtFont;
       const amtW = mCtx.measureText(amtText).width;
-      const availW = Math.max(200, CONTENT_WIDTH - 28 - 18 - amtW - 20);
+      const availW = Math.max(200, CONTENT_WIDTH - 48 - 18 - amtW - 20);
       const tLayout = wrapTextLines(
         mCtx,
         helpers.displayTitle(exp.title),
@@ -273,7 +341,8 @@
         expTitleFont,
         42
       );
-      const payerName = memberMap.get(exp.payerId)?.name || "ไม่ทราบ";
+      const payerMember = memberMap.get(exp.payerId);
+      const payerName = payerMember?.name || "ไม่ทราบ";
       const partLabel =
         members.length > 0 && exp.participantIds.length === members.length
           ? `ทุกคน (${members.length})`
@@ -287,6 +356,7 @@
         titleLayout: tLayout,
         subText,
         amountText: amtText,
+        payerMember,
         dotColor: helpers.categoryStyleFor(exp.title).color,
         height: rowH
       };
@@ -389,7 +459,7 @@
       curY += 90;
     } else {
       transferLayouts.forEach((row, idx) => {
-        drawTransferRow(ctx, row, curY, helpers);
+        drawTransferRow(ctx, row, curY, helpers, avatarImageMap);
         curY += row.height;
         if (idx < transferLayouts.length - 1) curY += 16;
       });
@@ -411,7 +481,7 @@
       curY += 16;
 
       balanceLayouts.forEach((row, idx) => {
-        drawBalanceRow(ctx, row, curY, idx === balanceLayouts.length - 1, helpers);
+        drawBalanceRow(ctx, row, curY, idx === balanceLayouts.length - 1, helpers, avatarImageMap);
         curY += row.height;
       });
       curY += 24;
@@ -432,7 +502,7 @@
       expenseLayouts.forEach((row, idx) => {
         const isLast =
           idx === expenseLayouts.length - 1 && expenses.length <= MAX_EXPENSE_ROWS;
-        drawExpenseRow(ctx, row, curY, isLast);
+        drawExpenseRow(ctx, row, curY, isLast, helpers, avatarImageMap);
         curY += row.height;
       });
 
@@ -509,7 +579,6 @@
     ctx.fillStyle = grad;
     ctx.fillRect(CARD_LEFT, top, CARD_WIDTH, bottom - top);
 
-    // Subtle radial glow
     const glowX = CARD_RIGHT - 60;
     const glowY = top + 30;
     const glowRadius = CARD_WIDTH * 0.65;
@@ -528,7 +597,6 @@
 
     let y = top + 44;
 
-    // Top-left tag pill + top-right date
     const tagFont = makeFont(600, 28);
     ctx.font = tagFont;
     const tagText = "สรุปค่าใช้จ่ายทริป";
@@ -549,15 +617,12 @@
 
     y += 46 + 20;
 
-    // Trip Name (Left-aligned at CONTENT_LEFT)
     drawWrappedLayout(ctx, titleLayout, CONTENT_LEFT, y, "#FFFFFF");
     y += titleLayout.height + 24;
 
-    // Subtle white divider
     drawDivider(ctx, y, "rgba(255, 255, 255, 0.22)");
     y += 2 + 22;
 
-    // Total label & amount
     ctx.font = makeFont(500, 30);
     ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
     ctx.textAlign = "left";
@@ -568,7 +633,6 @@
     drawWrappedLayout(ctx, totalLayout, CONTENT_LEFT, y, "#FFFFFF");
     y += totalLayout.height + 24;
 
-    // Stat pills row
     const pillFont = makeFont(600, 28);
     ctx.font = pillFont;
     let px = CONTENT_LEFT;
@@ -610,17 +674,17 @@
     return y + 50;
   }
 
-  function drawTransferRow(ctx, row, y, helpers) {
+  function drawTransferRow(ctx, row, y, helpers, avatarImageMap) {
     fillRoundRect(ctx, CONTENT_LEFT, y, CONTENT_WIDTH, row.height, 26, "#F8FAFC");
     strokeRoundRect(ctx, CONTENT_LEFT, y, CONTENT_WIDTH, row.height, 26, "#E2E8F0", 2);
 
     const padX = 28;
     const innerTop = y + 26;
-    const avatarRadius = 27;
+    const avatarRadius = 29;
     const fromCx = CONTENT_LEFT + padX + avatarRadius;
     const avatarCy = innerTop + avatarRadius;
 
-    drawAvatar(ctx, row.transfer.fromMember.name, fromCx, avatarCy, avatarRadius, helpers);
+    drawAvatar(ctx, row.transfer.fromMember, fromCx, avatarCy, avatarRadius, helpers, avatarImageMap);
 
     const arrowCx = fromCx + avatarRadius + 22;
     ctx.save();
@@ -632,7 +696,7 @@
     ctx.restore();
 
     const toCx = arrowCx + 22 + avatarRadius;
-    drawAvatar(ctx, row.transfer.toMember.name, toCx, avatarCy, avatarRadius, helpers);
+    drawAvatar(ctx, row.transfer.toMember, toCx, avatarCy, avatarRadius, helpers, avatarImageMap);
 
     const textStartX = toCx + avatarRadius + 20;
     drawWrappedLayout(ctx, row.titleLayout, textStartX, innerTop + 5, "#0F172A");
@@ -646,7 +710,7 @@
     ctx.restore();
 
     if (row.promptPayText) {
-      const ppTop = innerTop + Math.max(54, row.titleLayout.height) + 14;
+      const ppTop = innerTop + Math.max(58, row.titleLayout.height) + 14;
       const ppFont = makeFont(600, 30);
       const maxTextW = Math.max(100, CONTENT_RIGHT - padX - textStartX - 32);
       const clippedPp = ellipsizeText(ctx, row.promptPayText, maxTextW, ppFont);
@@ -662,11 +726,11 @@
     }
   }
 
-  function drawBalanceRow(ctx, row, y, isLast, helpers) {
+  function drawBalanceRow(ctx, row, y, isLast, helpers, avatarImageMap) {
     const topPad = 14;
-    const cy = y + topPad + 28;
-    const avatarR = 28;
-    drawAvatar(ctx, row.balance.member.name, CONTENT_LEFT + avatarR, cy, avatarR, helpers);
+    const cy = y + topPad + 30;
+    const avatarR = 30;
+    drawAvatar(ctx, row.balance.member, CONTENT_LEFT + avatarR, cy, avatarR, helpers, avatarImageMap);
 
     const textX = CONTENT_LEFT + avatarR * 2 + 20;
     drawWrappedLayout(ctx, row.nameLayout, textX, y + topPad, "#0F172A");
@@ -682,7 +746,6 @@
     ctx.fillText(clippedSub, textX, y + topPad + row.nameLayout.height + 6);
     ctx.restore();
 
-    // Right badge
     const badgeH = 48;
     const badgeTop = cy - badgeH / 2;
     const badgeLeft = CONTENT_RIGHT - row.badgeWidth;
@@ -701,20 +764,34 @@
     }
   }
 
-  function drawExpenseRow(ctx, row, y, isLast) {
-    const topPad = 10;
-    const dotR = 9;
-    const dotCx = CONTENT_LEFT + dotR + 4;
-    const dotCy = y + topPad + 20;
+  function drawExpenseRow(ctx, row, y, isLast, helpers, avatarImageMap) {
+    const topPad = 12;
+    const avatarR = 20;
+    const avatarCx = CONTENT_LEFT + avatarR;
+    const avatarCy = y + topPad + 24;
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(dotCx, dotCy, dotR, 0, Math.PI * 2);
-    ctx.fillStyle = row.dotColor;
-    ctx.fill();
-    ctx.restore();
+    if (row.payerMember) {
+      drawAvatar(ctx, row.payerMember, avatarCx, avatarCy, avatarR, helpers, avatarImageMap);
+      // Small category dot badge on bottom-right of payer avatar
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(avatarCx + 14, avatarCy + 14, 7, 0, Math.PI * 2);
+      ctx.fillStyle = row.dotColor;
+      ctx.fill();
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(CONTENT_LEFT + 14, avatarCy, 9, 0, Math.PI * 2);
+      ctx.fillStyle = row.dotColor;
+      ctx.fill();
+      ctx.restore();
+    }
 
-    const textX = CONTENT_LEFT + 32;
+    const textX = CONTENT_LEFT + 54;
     drawWrappedLayout(ctx, row.titleLayout, textX, y + topPad, "#1E293B");
 
     const amtFont = makeFont(700, 34);

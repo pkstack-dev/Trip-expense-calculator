@@ -280,7 +280,32 @@
       <div class="sheet-body">
         <div class="sheet-header">
           <h3 id="addMemberTitle" class="sheet-title">เพิ่มเพื่อนร่วมทริป</h3>
-          <p class="sheet-subtitle">ระบบจะจำชื่อและพร้อมเพย์ไว้ในสมุดเพื่อนให้อัตโนมัติ</p>
+          <p class="sheet-subtitle">ระบบจะจำชื่อ รูปโปรไฟล์ และพร้อมเพย์ไว้ในสมุดเพื่อนให้อัตโนมัติ</p>
+        </div>
+
+        <!-- Profile Photo Picker for New Member -->
+        <div class="avatar-picker-row">
+          <input type="file" id="addMemberAvatarInput" accept="image/*" class="hidden" />
+          <button type="button" id="btnPickAddMemberAvatar" class="avatar-picker-btn" title="เลือกรูปโปรไฟล์เพื่อน">
+            <div id="addMemberAvatarPreview" class="avatar-circle avatar-lg">?</div>
+            <span class="avatar-camera-badge">
+              <span class="material-symbols-rounded">photo_camera</span>
+            </span>
+          </button>
+          <div class="avatar-picker-info">
+            <div class="avatar-picker-title">รูปโปรไฟล์เพื่อน (ไม่บังคับ)</div>
+            <div class="avatar-picker-sub">ช่วยให้แยกแยะง่ายขึ้นเวลาแชร์สรุปเป็นรูปภาพ</div>
+            <div class="avatar-picker-actions">
+              <button type="button" id="btnAddMemberUploadPhoto" class="btn-photo-chip">
+                <span class="material-symbols-rounded">upload</span>
+                <span id="btnAddMemberUploadPhotoText">อัปโหลดรูป</span>
+              </button>
+              <button type="button" id="btnClearAddMemberAvatar" class="btn-photo-chip btn-photo-remove hidden">
+                <span class="material-symbols-rounded">delete</span>
+                <span>ลบรูป</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         <div class="field-group">
@@ -343,10 +368,26 @@
       <div class="sheet-handle"></div>
       <div class="sheet-body">
         <div class="member-edit-hero">
-          <div id="editMemberAvatar" class="avatar-circle avatar-lg"></div>
-          <div>
+          <input type="file" id="editMemberAvatarInput" accept="image/*" class="hidden" />
+          <button type="button" id="btnPickEditMemberAvatar" class="avatar-picker-btn" title="เปลี่ยนรูปโปรไฟล์">
+            <div id="editMemberAvatar" class="avatar-circle avatar-lg"></div>
+            <span class="avatar-camera-badge">
+              <span class="material-symbols-rounded">photo_camera</span>
+            </span>
+          </button>
+          <div class="avatar-picker-info">
             <h3 id="editMemberTitle" class="sheet-title">ชื่อสมาชิก</h3>
-            <p class="sheet-subtitle">แก้ไขข้อมูลเพื่อนในทริปนี้</p>
+            <p class="sheet-subtitle">แตะที่วงกลมเพื่อเปลี่ยนรูปโปรไฟล์</p>
+            <div class="avatar-picker-actions">
+              <button type="button" id="btnEditMemberUploadPhoto" class="btn-photo-chip">
+                <span class="material-symbols-rounded">photo_camera</span>
+                <span id="btnEditMemberUploadPhotoText">เปลี่ยนรูป</span>
+              </button>
+              <button type="button" id="btnClearEditMemberAvatar" class="btn-photo-chip btn-photo-remove hidden">
+                <span class="material-symbols-rounded">delete</span>
+                <span>ลบรูป</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -526,7 +567,7 @@
       <div class="sheet-body">
         <div class="sheet-header">
           <h3 id="friendBookTitle" class="sheet-title">สมุดเพื่อน (0)</h3>
-          <p class="sheet-subtitle">บันทึกรายชื่อและพร้อมเพย์ไว้ใช้ซ้ำในทริปถัดไป</p>
+          <p class="sheet-subtitle">บันทึกรายชื่อ รูปโปรไฟล์ และพร้อมเพย์ไว้ใช้ซ้ำในทริปถัดไป</p>
         </div>
 
         <label class="app-textfield">
@@ -538,6 +579,13 @@
         </label>
 
         <div class="friend-book-add-row">
+          <input type="file" id="friendBookAvatarInput" accept="image/*" class="hidden" />
+          <button type="button" id="btnPickFriendBookAvatar" class="avatar-picker-btn avatar-picker-sm" title="เลือกรูปโปรไฟล์">
+            <div id="friendBookAvatarPreview" class="avatar-circle avatar-md">?</div>
+            <span class="avatar-camera-badge badge-sm">
+              <span class="material-symbols-rounded">photo_camera</span>
+            </span>
+          </button>
           <label class="app-textfield" style="flex:1">
             <div class="field-inner">
               <span class="field-label" id="friendBookNameFieldLabel">ชื่อเพื่อน</span>
