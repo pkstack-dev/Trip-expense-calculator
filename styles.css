@@ -158,7 +158,6 @@ button:disabled {
   top: 0;
   left: 0;
   right: 0;
-  /* Extends down to cover hero-content + half of quick-actions-wrap */
   bottom: 44px;
   border-bottom-left-radius: 28px;
   border-bottom-right-radius: 28px;
@@ -667,13 +666,135 @@ button:disabled {
   justify-content: center;
   flex-shrink: 0;
   user-select: none;
+  overflow: hidden;
+  position: relative;
+}
+
+.avatar-circle-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
 }
 
 .avatar-xs { width: 22px; height: 22px; font-size: 10px; }
 .avatar-sm { width: 32px; height: 32px; font-size: 13.5px; }
 .avatar-md { width: 40px; height: 40px; font-size: 17px; }
 .avatar-bubble { width: 54px; height: 54px; font-size: 22.5px; }
-.avatar-lg { width: 56px; height: 56px; font-size: 23.5px; }
+.avatar-lg { width: 60px; height: 60px; font-size: 24px; }
+
+/* Avatar Picker inside Add/Edit Member & Friend Book Sheets */
+.avatar-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface-variant);
+  border-radius: 18px;
+  padding: 12px 14px;
+}
+
+.avatar-picker-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: transform 0.14s ease;
+}
+
+.avatar-picker-btn:hover {
+  transform: scale(1.04);
+}
+
+.avatar-picker-btn:active {
+  transform: scale(0.96);
+}
+
+.avatar-camera-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 2px solid var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.avatar-camera-badge .material-symbols-rounded {
+  font-size: 14px;
+}
+
+.avatar-camera-badge.badge-sm {
+  width: 18px;
+  height: 18px;
+  right: -2px;
+  bottom: -2px;
+}
+
+.avatar-camera-badge.badge-sm .material-symbols-rounded {
+  font-size: 11px;
+}
+
+.avatar-picker-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.avatar-picker-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.avatar-picker-sub {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.avatar-picker-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.btn-photo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 12px;
+  font-weight: 600;
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+
+.btn-photo-chip:hover {
+  filter: brightness(0.96);
+}
+
+.btn-photo-chip .material-symbols-rounded {
+  font-size: 15px;
+}
+
+.btn-photo-chip.btn-photo-remove {
+  background: rgba(244, 63, 94, 0.14);
+  color: var(--error);
+}
 
 .emoji-tile {
   width: 44px;
@@ -1471,6 +1592,9 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 14px;
+  background: var(--surface-variant);
+  border-radius: 18px;
+  padding: 12px 14px;
 }
 
 .sheet-actions-row {

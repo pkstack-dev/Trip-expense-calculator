@@ -1,7 +1,7 @@
 /**
  * Trip Expense Calculator — Web Application
  * Uses Firebase Compat SDK with built-in Web configuration (matching original index.html)
- * Works out-of-the-box without requiring any manual API Key input.
+ * Supports friend profile pictures (avatarUrl) across UI, Friend Book, Cloud Sync, and Image Export.
  */
 (function () {
   "use strict";
@@ -90,7 +90,8 @@
                       .map((f) => ({
                         id: f.id || generateId("sf_"),
                         name: (f.name || "").trim(),
-                        promptPay: (f.promptPay || "").trim()
+                        promptPay: (f.promptPay || "").trim(),
+                        avatarUrl: f.avatarUrl || ""
                       }))
                       .filter((f) => f.name !== "");
                     state.friendBook = cloudFriends;
@@ -127,7 +128,8 @@
       id: m.id || generateId("m_"),
       name: m.name || "",
       promptPay: m.promptPay || "",
-      headcount: Math.max(1, Number(m.headcount) || 1)
+      headcount: Math.max(1, Number(m.headcount) || 1),
+      avatarUrl: m.avatarUrl || ""
     }));
 
     const expenses = rawExpenses.map((e) => {
@@ -463,7 +465,8 @@
         .map((f) => ({
           id: f.id || generateId("sf_"),
           name: (f.name || "").trim(),
-          promptPay: (f.promptPay || "").trim()
+          promptPay: (f.promptPay || "").trim(),
+          avatarUrl: f.avatarUrl || ""
         }))
         .filter((f) => f.name !== "");
     } catch (_) {
@@ -537,10 +540,15 @@
 
     // Sheet / Modal temporary state
     addMemberHeadcount: 1,
+    addMemberAvatarDataUrl: "",
+
     editingMemberId: null,
     editMemberHeadcount: 1,
+    editMemberAvatarDataUrl: "",
 
     editingBookFriendId: null,
+    friendBookAvatarDataUrl: "",
+    directAvatarTargetBookFriendId: null,
 
     editingExpenseId: null,
     expenseFormDateMillis: Date.now(),
@@ -624,6 +632,12 @@
 
     // Add Member Sheet
     sheetAddMember: document.getElementById("sheetAddMember"),
+    addMemberAvatarInput: document.getElementById("addMemberAvatarInput"),
+    btnPickAddMemberAvatar: document.getElementById("btnPickAddMemberAvatar"),
+    addMemberAvatarPreview: document.getElementById("addMemberAvatarPreview"),
+    btnAddMemberUploadPhoto: document.getElementById("btnAddMemberUploadPhoto"),
+    btnAddMemberUploadPhotoText: document.getElementById("btnAddMemberUploadPhotoText"),
+    btnClearAddMemberAvatar: document.getElementById("btnClearAddMemberAvatar"),
     addMemberName: document.getElementById("addMemberName"),
     addMemberPromptPay: document.getElementById("addMemberPromptPay"),
     addMemberDec: document.getElementById("addMemberDec"),
@@ -636,7 +650,12 @@
 
     // Edit Member Sheet
     sheetEditMember: document.getElementById("sheetEditMember"),
+    editMemberAvatarInput: document.getElementById("editMemberAvatarInput"),
+    btnPickEditMemberAvatar: document.getElementById("btnPickEditMemberAvatar"),
     editMemberAvatar: document.getElementById("editMemberAvatar"),
+    btnEditMemberUploadPhoto: document.getElementById("btnEditMemberUploadPhoto"),
+    btnEditMemberUploadPhotoText: document.getElementById("btnEditMemberUploadPhotoText"),
+    btnClearEditMemberAvatar: document.getElementById("btnClearEditMemberAvatar"),
     editMemberTitle: document.getElementById("editMemberTitle"),
     editMemberName: document.getElementById("editMemberName"),
     editMemberPromptPay: document.getElementById("editMemberPromptPay"),
@@ -683,6 +702,9 @@
     sheetFriendBook: document.getElementById("sheetFriendBook"),
     friendBookTitle: document.getElementById("friendBookTitle"),
     friendBookSearch: document.getElementById("friendBookSearch"),
+    friendBookAvatarInput: document.getElementById("friendBookAvatarInput"),
+    btnPickFriendBookAvatar: document.getElementById("btnPickFriendBookAvatar"),
+    friendBookAvatarPreview: document.getElementById("friendBookAvatarPreview"),
     friendBookNameFieldLabel: document.getElementById("friendBookNameFieldLabel"),
     friendBookNewName: document.getElementById("friendBookNewName"),
     friendBookNewPromptPay: document.getElementById("friendBookNewPromptPay"),
@@ -726,10 +748,33 @@
     }, 3200);
   }
 
-  function applyAvatarStyle(el, name) {
+  /**
+   * Renders either a circular profile photo (if avatarUrl is present)
+   * or the gradient circle with prefix initial.
+   */
+  function applyAvatarStyle(el, name, avatarUrl = "") {
+    if (!el) return;
     const color = avatarColorFor(name);
-    el.style.background = `linear-gradient(135deg, ${color} 0%, ${color}B8 100%)`;
-    el.textContent = initialOf(name);
+    const trimmedUrl = (avatarUrl || "").trim();
+
+    if (trimmedUrl) {
+      el.style.background = `linear-gradient(135deg, ${color} 0%, ${color}B8 100%)`;
+      el.textContent = "";
+      const img = document.createElement("img");
+      img.className = "avatar-circle-img";
+      img.src = trimmedUrl;
+      img.alt = name || "";
+      img.addEventListener("error", () => {
+        el.innerHTML = "";
+        el.style.background = `linear-gradient(135deg, ${color} 0%, ${color}B8 100%)`;
+        el.textContent = initialOf(name);
+      });
+      el.appendChild(img);
+    } else {
+      el.innerHTML = "";
+      el.style.background = `linear-gradient(135deg, ${color} 0%, ${color}B8 100%)`;
+      el.textContent = initialOf(name);
+    }
   }
 
   let displayedTotal = 0;
@@ -775,6 +820,31 @@
       document.body.removeChild(ta);
       showMessage(successMsg);
     }
+  }
+
+  /** Center-crops and compresses a friend's profile photo to a 160x160 square JPEG Data URL */
+  function compressAvatarFileToDataUrl(file, targetSize = 160, quality = 0.8) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const minSide = Math.min(img.width, img.height);
+          const sx = Math.max(0, (img.width - minSide) / 2);
+          const sy = Math.max(0, (img.height - minSide) / 2);
+          const canvas = document.createElement("canvas");
+          canvas.width = targetSize;
+          canvas.height = targetSize;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+          resolve(canvas.toDataURL("image/jpeg", quality));
+        };
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
   }
 
   function compressImageFileToDataUrl(file, maxWidth = 900, quality = 0.68) {
@@ -869,7 +939,8 @@
             savedFriends: friends.map((f) => ({
               id: f.id,
               name: f.name,
-              promptPay: f.promptPay || ""
+              promptPay: f.promptPay || "",
+              avatarUrl: f.avatarUrl || ""
             }))
           },
           { merge: true }
@@ -931,7 +1002,8 @@
           id: m.id,
           name: m.name,
           promptPay: m.promptPay || "",
-          headcount: Math.max(1, Number(m.headcount) || 1)
+          headcount: Math.max(1, Number(m.headcount) || 1),
+          avatarUrl: m.avatarUrl || ""
         })),
         expensesData: state.expenses.map((e) => ({
           id: e.id,
@@ -1031,7 +1103,7 @@
   // 9. Friend Book Actions & Trip Member Actions
   // ============================================================================
 
-  function upsertFriendInBook(name, promptPay = "", previousName = null) {
+  function upsertFriendInBook(name, promptPay = "", previousName = null, avatarUrl = undefined) {
     const trimmedName = (name || "").trim();
     if (!trimmedName) return;
     const trimmedPp = (promptPay || "").trim();
@@ -1044,13 +1116,16 @@
       updated[idx] = {
         ...updated[idx],
         name: trimmedName,
-        promptPay: trimmedPp || updated[idx].promptPay || ""
+        promptPay: trimmedPp || updated[idx].promptPay || "",
+        avatarUrl:
+          avatarUrl !== undefined ? avatarUrl : updated[idx].avatarUrl || ""
       };
     } else {
       updated.push({
         id: generateId("sf_"),
         name: trimmedName,
-        promptPay: trimmedPp
+        promptPay: trimmedPp,
+        avatarUrl: avatarUrl || ""
       });
     }
 
@@ -1074,7 +1149,13 @@
     renderAddMemberBookSection();
   }
 
-  function addMemberToTrip(name, promptPay = "", headcount = 1, shouldRemember = true) {
+  function addMemberToTrip(
+    name,
+    promptPay = "",
+    headcount = 1,
+    shouldRemember = true,
+    avatarUrl = ""
+  ) {
     const trimmedName = (name || "").trim();
     if (!trimmedName) {
       showMessage("กรุณากรอกชื่อเพื่อน");
@@ -1088,15 +1169,27 @@
       return false;
     }
 
+    const matchingBookFriend = state.friendBook.find(
+      (f) => f.name.toLowerCase() === trimmedName.toLowerCase()
+    );
+    const resolvedAvatarUrl =
+      (avatarUrl || "").trim() || (matchingBookFriend?.avatarUrl || "");
+
     if (shouldRemember) {
-      upsertFriendInBook(trimmedName, promptPay);
+      upsertFriendInBook(
+        trimmedName,
+        promptPay,
+        null,
+        resolvedAvatarUrl ? resolvedAvatarUrl : undefined
+      );
     }
 
     const newMember = {
       id: generateId("m_"),
       name: trimmedName,
       promptPay: (promptPay || "").trim(),
-      headcount: Math.max(1, Number(headcount) || 1)
+      headcount: Math.max(1, Number(headcount) || 1),
+      avatarUrl: resolvedAvatarUrl
     };
 
     state.members = [...state.members, newMember];
@@ -1112,7 +1205,8 @@
         id: generateId("m_"),
         name: f.name,
         promptPay: f.promptPay || "",
-        headcount: 1
+        headcount: 1,
+        avatarUrl: f.avatarUrl || ""
       }));
 
     if (toAdd.length === 0) {
@@ -1126,14 +1220,22 @@
     showMessage(`เพิ่มเพื่อนจากสมุดเข้าทริป ${toAdd.length} คนเรียบร้อย!`);
   }
 
-  function updateMemberInTrip(memberId, name, promptPay, headcount) {
+  function updateMemberInTrip(memberId, name, promptPay, headcount, avatarUrl) {
     const trimmed = (name || "").trim();
     if (!trimmed) {
       showMessage("กรุณาระบุชื่อเพื่อน");
       return;
     }
     const oldMember = state.members.find((m) => m.id === memberId);
-    upsertFriendInBook(trimmed, promptPay, oldMember ? oldMember.name : null);
+    const finalAvatarUrl =
+      avatarUrl !== undefined ? avatarUrl : oldMember?.avatarUrl || "";
+
+    upsertFriendInBook(
+      trimmed,
+      promptPay,
+      oldMember ? oldMember.name : null,
+      finalAvatarUrl
+    );
 
     state.members = state.members.map((m) =>
       m.id === memberId
@@ -1141,7 +1243,8 @@
             ...m,
             name: trimmed,
             promptPay: (promptPay || "").trim(),
-            headcount: Math.max(1, Number(headcount) || 1)
+            headcount: Math.max(1, Number(headcount) || 1),
+            avatarUrl: finalAvatarUrl
           }
         : m
     );
@@ -1268,7 +1371,7 @@
 
       const avatar = document.createElement("div");
       avatar.className = "avatar-circle avatar-bubble";
-      applyAvatarStyle(avatar, member.name);
+      applyAvatarStyle(avatar, member.name, member.avatarUrl);
       avatarWrap.appendChild(avatar);
 
       if (member.headcount > 1) {
@@ -1329,7 +1432,8 @@
 
     state.expenses.forEach((expense, idx) => {
       const style = categoryStyleFor(expense.title);
-      const payerName = memberMap.get(expense.payerId)?.name || "ไม่ทราบ";
+      const payerMember = memberMap.get(expense.payerId);
+      const payerName = payerMember?.name || "ไม่ทราบ";
       const participantText =
         state.members.length > 0 &&
         expense.participantIds.length === state.members.length
@@ -1444,7 +1548,7 @@
 
       const avatar = document.createElement("div");
       avatar.className = "avatar-circle avatar-md";
-      applyAvatarStyle(avatar, bal.member.name);
+      applyAvatarStyle(avatar, bal.member.name, bal.member.avatarUrl);
 
       const info = document.createElement("div");
       info.className = "balance-info";
@@ -1509,7 +1613,11 @@
 
       const fromAvatar = document.createElement("div");
       fromAvatar.className = "avatar-circle avatar-sm";
-      applyAvatarStyle(fromAvatar, transfer.fromMember.name);
+      applyAvatarStyle(
+        fromAvatar,
+        transfer.fromMember.name,
+        transfer.fromMember.avatarUrl
+      );
 
       const arrow = document.createElement("span");
       arrow.className = "material-symbols-rounded settlement-arrow";
@@ -1517,7 +1625,11 @@
 
       const toAvatar = document.createElement("div");
       toAvatar.className = "avatar-circle avatar-sm";
-      applyAvatarStyle(toAvatar, transfer.toMember.name);
+      applyAvatarStyle(
+        toAvatar,
+        transfer.toMember.name,
+        transfer.toMember.avatarUrl
+      );
 
       const desc = document.createElement("div");
       desc.className = "settlement-desc";
@@ -1564,13 +1676,34 @@
   }
 
   // --- Add Member Sheet ---
+  function renderAddMemberAvatarPicker() {
+    const typedName = dom.addMemberName.value.trim() || "?";
+    const hasCustomPhoto = Boolean(state.addMemberAvatarDataUrl);
+    applyAvatarStyle(
+      dom.addMemberAvatarPreview,
+      typedName,
+      state.addMemberAvatarDataUrl
+    );
+    if (dom.btnAddMemberUploadPhotoText) {
+      dom.btnAddMemberUploadPhotoText.textContent = hasCustomPhoto
+        ? "เปลี่ยนรูป"
+        : "อัปโหลดรูป";
+    }
+    if (dom.btnClearAddMemberAvatar) {
+      dom.btnClearAddMemberAvatar.classList.toggle("hidden", !hasCustomPhoto);
+    }
+  }
+
   function openAddMemberSheet() {
     state.addMemberHeadcount = 1;
+    state.addMemberAvatarDataUrl = "";
+    dom.addMemberAvatarInput.value = "";
     dom.addMemberName.value = "";
     dom.addMemberPromptPay.value = "";
     dom.addMemberHeadcountVal.textContent = "1";
     dom.addMemberDec.disabled = true;
     dom.btnConfirmAddMember.disabled = true;
+    renderAddMemberAvatarPicker();
     renderAddMemberBookSection();
     dom.sheetAddMember.classList.remove("hidden");
     setTimeout(() => dom.addMemberName.focus(), 80);
@@ -1600,7 +1733,7 @@
       av.style.width = "28px";
       av.style.height = "28px";
       av.style.fontSize = "12px";
-      applyAvatarStyle(av, friend.name);
+      applyAvatarStyle(av, friend.name, friend.avatarUrl);
 
       const label = document.createElement("span");
       label.textContent = friend.name;
@@ -1614,7 +1747,13 @@
       chip.appendChild(icon);
 
       chip.addEventListener("click", () => {
-        addMemberToTrip(friend.name, friend.promptPay, 1, false);
+        addMemberToTrip(
+          friend.name,
+          friend.promptPay,
+          1,
+          false,
+          friend.avatarUrl || ""
+        );
         renderAddMemberBookSection();
       });
 
@@ -1623,16 +1762,36 @@
   }
 
   // --- Edit Member Sheet ---
+  function renderEditMemberAvatarPicker() {
+    const currentName = dom.editMemberName.value.trim() || "?";
+    const hasPhoto = Boolean(state.editMemberAvatarDataUrl);
+    applyAvatarStyle(
+      dom.editMemberAvatar,
+      currentName,
+      state.editMemberAvatarDataUrl
+    );
+    if (dom.btnEditMemberUploadPhotoText) {
+      dom.btnEditMemberUploadPhotoText.textContent = hasPhoto
+        ? "เปลี่ยนรูป"
+        : "อัปโหลดรูป";
+    }
+    if (dom.btnClearEditMemberAvatar) {
+      dom.btnClearEditMemberAvatar.classList.toggle("hidden", !hasPhoto);
+    }
+  }
+
   function openEditMemberSheet(member) {
     state.editingMemberId = member.id;
     state.editMemberHeadcount = Math.max(1, Number(member.headcount) || 1);
-    applyAvatarStyle(dom.editMemberAvatar, member.name);
+    state.editMemberAvatarDataUrl = member.avatarUrl || "";
+    dom.editMemberAvatarInput.value = "";
     dom.editMemberTitle.textContent = member.name;
     dom.editMemberName.value = member.name;
     dom.editMemberPromptPay.value = member.promptPay || "";
     dom.editMemberHeadcountVal.textContent = String(state.editMemberHeadcount);
     dom.editMemberDec.disabled = state.editMemberHeadcount <= 1;
     dom.btnSaveMember.disabled = !member.name.trim();
+    renderEditMemberAvatarPicker();
     dom.sheetEditMember.classList.remove("hidden");
   }
 
@@ -1718,7 +1877,7 @@
 
       const av = document.createElement("div");
       av.className = "avatar-circle avatar-xs";
-      applyAvatarStyle(av, member.name);
+      applyAvatarStyle(av, member.name, member.avatarUrl);
 
       const label = document.createElement("span");
       label.textContent = member.name;
@@ -1746,17 +1905,22 @@
       chip.type = "button";
       chip.className = `filter-chip ${isSelected ? "selected" : ""}`;
 
+      const av = document.createElement("div");
+      av.className = "avatar-circle avatar-xs";
+      applyAvatarStyle(av, member.name, member.avatarUrl);
+      chip.appendChild(av);
+
+      const label = document.createElement("span");
+      label.textContent =
+        member.headcount > 1 ? `${member.name} (${member.headcount})` : member.name;
+      chip.appendChild(label);
+
       if (isSelected) {
         const check = document.createElement("span");
         check.className = "material-symbols-rounded";
         check.textContent = "check";
         chip.appendChild(check);
       }
-
-      const label = document.createElement("span");
-      label.textContent =
-        member.headcount > 1 ? `${member.name} (${member.headcount})` : member.name;
-      chip.appendChild(label);
 
       chip.addEventListener("click", () => {
         if (state.expenseFormParticipants.has(member.id)) {
@@ -1875,8 +2039,20 @@
   }
 
   // --- Friend Book Sheet ---
+  function renderFriendBookFormAvatar() {
+    const typedName = dom.friendBookNewName.value.trim() || "?";
+    applyAvatarStyle(
+      dom.friendBookAvatarPreview,
+      typedName,
+      state.friendBookAvatarDataUrl
+    );
+  }
+
   function resetFriendBookForm() {
     state.editingBookFriendId = null;
+    state.friendBookAvatarDataUrl = "";
+    state.directAvatarTargetBookFriendId = null;
+    dom.friendBookAvatarInput.value = "";
     dom.friendBookNewName.value = "";
     dom.friendBookNewPromptPay.value = "";
     dom.btnAddFriendToBook.disabled = true;
@@ -1886,6 +2062,7 @@
     if (dom.btnAddFriendToBookIcon) {
       dom.btnAddFriendToBookIcon.textContent = "add";
     }
+    renderFriendBookFormAvatar();
   }
 
   function openFriendBookSheet() {
@@ -1929,11 +2106,28 @@
       const row = document.createElement("div");
       row.className = "book-item-row";
 
+      // Clickable avatar button to quickly upload/change photo for this friend
+      const avBtn = document.createElement("button");
+      avBtn.type = "button";
+      avBtn.className = "avatar-picker-btn";
+      avBtn.title = "แตะเพื่อเปลี่ยนรูปโปรไฟล์";
+
       const av = document.createElement("div");
       av.className = "avatar-circle avatar-md";
-      av.style.width = "38px";
-      av.style.height = "38px";
-      applyAvatarStyle(av, friend.name);
+      av.style.width = "40px";
+      av.style.height = "40px";
+      applyAvatarStyle(av, friend.name, friend.avatarUrl);
+
+      const camBadge = document.createElement("span");
+      camBadge.className = "avatar-camera-badge badge-sm";
+      camBadge.innerHTML = `<span class="material-symbols-rounded">photo_camera</span>`;
+
+      avBtn.appendChild(av);
+      avBtn.appendChild(camBadge);
+      avBtn.addEventListener("click", () => {
+        state.directAvatarTargetBookFriendId = friend.id;
+        dom.friendBookAvatarInput.click();
+      });
 
       const main = document.createElement("div");
       main.className = "row-main";
@@ -1960,7 +2154,15 @@
       pickBtn.textContent = isAlreadyInTrip ? "เพิ่มแล้ว" : "+ ดึงเข้าทริป";
       pickBtn.style.opacity = isAlreadyInTrip ? "0.45" : "1";
       pickBtn.addEventListener("click", () => {
-        if (addMemberToTrip(friend.name, friend.promptPay || "", 1, false)) {
+        if (
+          addMemberToTrip(
+            friend.name,
+            friend.promptPay || "",
+            1,
+            false,
+            friend.avatarUrl || ""
+          )
+        ) {
           renderFriendBookList();
           showMessage(`ดึง "${friend.name}" เข้าทริปแล้ว`);
         }
@@ -1973,6 +2175,7 @@
       editBtn.innerHTML = `<span class="material-symbols-rounded">edit</span>`;
       editBtn.addEventListener("click", () => {
         state.editingBookFriendId = friend.id;
+        state.friendBookAvatarDataUrl = friend.avatarUrl || "";
         dom.friendBookNewName.value = friend.name;
         dom.friendBookNewPromptPay.value = friend.promptPay || "";
         dom.btnAddFriendToBook.disabled = false;
@@ -1982,6 +2185,7 @@
         if (dom.btnAddFriendToBookIcon) {
           dom.btnAddFriendToBookIcon.textContent = "check";
         }
+        renderFriendBookFormAvatar();
         dom.friendBookNewName.focus();
       });
 
@@ -1992,7 +2196,7 @@
       delBtn.innerHTML = `<span class="material-symbols-rounded">delete</span>`;
       delBtn.addEventListener("click", () => deleteFriendFromBook(friend.id));
 
-      row.appendChild(av);
+      row.appendChild(avBtn);
       row.appendChild(main);
       row.appendChild(pickBtn);
       row.appendChild(editBtn);
@@ -2190,7 +2394,7 @@
       applyTheme();
     });
 
-    // Google Sign-In / Sign-Out (Compat SDK, identical to attached reference file)
+    // Google Sign-In / Sign-Out
     dom.btnSignIn.addEventListener("click", async () => {
       if (!auth || !window.firebase) {
         showMessage("ระบบ Cloud กำลังเตรียมความพร้อม กรุณาลองอีกครั้ง");
@@ -2279,9 +2483,35 @@
     dom.btnEmptyAddMember.addEventListener("click", openAddMemberSheet);
     dom.btnEmptyAddAllBook.addEventListener("click", addAllSavedFriendsToTrip);
 
+    // Add Member Sheet Avatar Upload Controls
+    const triggerAddMemberPhoto = () => dom.addMemberAvatarInput.click();
+    dom.btnPickAddMemberAvatar.addEventListener("click", triggerAddMemberPhoto);
+    dom.btnAddMemberUploadPhoto.addEventListener("click", triggerAddMemberPhoto);
+    dom.addMemberAvatarInput.addEventListener("change", async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        showMessage("กรุณาเลือกไฟล์รูปภาพเท่านั้น");
+        return;
+      }
+      try {
+        state.addMemberAvatarDataUrl = await compressAvatarFileToDataUrl(file);
+        renderAddMemberAvatarPicker();
+      } catch (_) {
+        showMessage("ไม่สามารถอ่านไฟล์รูปภาพนี้ได้");
+      }
+    });
+    dom.btnClearAddMemberAvatar.addEventListener("click", () => {
+      state.addMemberAvatarDataUrl = "";
+      dom.addMemberAvatarInput.value = "";
+      renderAddMemberAvatarPicker();
+    });
+
     // Add Member Sheet Controls
     dom.addMemberName.addEventListener("input", () => {
-      dom.btnConfirmAddMember.disabled = !dom.addMemberName.value.trim();
+      const val = dom.addMemberName.value.trim();
+      dom.btnConfirmAddMember.disabled = !val;
+      renderAddMemberAvatarPicker();
     });
     dom.addMemberName.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && dom.addMemberName.value.trim()) {
@@ -2303,25 +2533,53 @@
         dom.addMemberName.value,
         dom.addMemberPromptPay.value,
         state.addMemberHeadcount,
-        true
+        true,
+        state.addMemberAvatarDataUrl
       );
       if (added) {
         dom.addMemberName.value = "";
         dom.addMemberPromptPay.value = "";
         state.addMemberHeadcount = 1;
+        state.addMemberAvatarDataUrl = "";
+        dom.addMemberAvatarInput.value = "";
         dom.addMemberHeadcountVal.textContent = "1";
         dom.addMemberDec.disabled = true;
         dom.btnConfirmAddMember.disabled = true;
+        renderAddMemberAvatarPicker();
         renderAddMemberBookSection();
       }
     });
     dom.btnSheetAddAllBook.addEventListener("click", addAllSavedFriendsToTrip);
 
+    // Edit Member Sheet Avatar Upload Controls
+    const triggerEditMemberPhoto = () => dom.editMemberAvatarInput.click();
+    dom.btnPickEditMemberAvatar.addEventListener("click", triggerEditMemberPhoto);
+    dom.btnEditMemberUploadPhoto.addEventListener("click", triggerEditMemberPhoto);
+    dom.editMemberAvatarInput.addEventListener("change", async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        showMessage("กรุณาเลือกไฟล์รูปภาพเท่านั้น");
+        return;
+      }
+      try {
+        state.editMemberAvatarDataUrl = await compressAvatarFileToDataUrl(file);
+        renderEditMemberAvatarPicker();
+      } catch (_) {
+        showMessage("ไม่สามารถอ่านไฟล์รูปภาพนี้ได้");
+      }
+    });
+    dom.btnClearEditMemberAvatar.addEventListener("click", () => {
+      state.editMemberAvatarDataUrl = "";
+      dom.editMemberAvatarInput.value = "";
+      renderEditMemberAvatarPicker();
+    });
+
     // Edit Member Sheet Controls
     dom.editMemberName.addEventListener("input", () => {
       const val = dom.editMemberName.value.trim();
       dom.btnSaveMember.disabled = !val;
-      if (val) applyAvatarStyle(dom.editMemberAvatar, val);
+      renderEditMemberAvatarPicker();
     });
     dom.editMemberDec.addEventListener("click", () => {
       state.editMemberHeadcount = Math.max(1, state.editMemberHeadcount - 1);
@@ -2339,7 +2597,8 @@
         state.editingMemberId,
         dom.editMemberName.value,
         dom.editMemberPromptPay.value,
-        state.editMemberHeadcount
+        state.editMemberHeadcount,
+        state.editMemberAvatarDataUrl
       );
       dom.sheetEditMember.classList.add("hidden");
     });
@@ -2451,10 +2710,66 @@
     dom.btnDownloadSummaryImg.addEventListener("click", downloadSummaryImage);
     dom.btnShareSummaryImgNow.addEventListener("click", shareSummaryImage);
 
-    // Friend Book Sheet Controls (Add & Edit)
+    // Friend Book Sheet Avatar & Controls (Add & Edit)
+    dom.btnPickFriendBookAvatar.addEventListener("click", () => {
+      state.directAvatarTargetBookFriendId = null;
+      dom.friendBookAvatarInput.click();
+    });
+
+    dom.friendBookAvatarInput.addEventListener("change", async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        showMessage("กรุณาเลือกไฟล์รูปภาพเท่านั้น");
+        return;
+      }
+      try {
+        const avatarDataUrl = await compressAvatarFileToDataUrl(file);
+        if (state.directAvatarTargetBookFriendId) {
+          const targetId = state.directAvatarTargetBookFriendId;
+          state.directAvatarTargetBookFriendId = null;
+          let targetName = "";
+          state.friendBook = state.friendBook.map((f) => {
+            if (f.id === targetId) {
+              targetName = f.name;
+              return { ...f, avatarUrl: avatarDataUrl };
+            }
+            return f;
+          });
+          saveLocalFriendBook(state.friendBook);
+          saveSavedFriendsToCloud(state.friendBook);
+
+          // Also update matching member in current trip immediately
+          if (targetName) {
+            let tripChanged = false;
+            state.members = state.members.map((m) => {
+              if (m.name.toLowerCase() === targetName.toLowerCase()) {
+                tripChanged = true;
+                return { ...m, avatarUrl: avatarDataUrl };
+              }
+              return m;
+            });
+            if (tripChanged) recalculateState();
+          }
+
+          renderFriendBookList();
+          renderAddMemberBookSection();
+          showMessage(`อัปเดตรูปโปรไฟล์ของ "${targetName}" เรียบร้อย!`);
+        } else {
+          state.friendBookAvatarDataUrl = avatarDataUrl;
+          renderFriendBookFormAvatar();
+        }
+      } catch (_) {
+        showMessage("ไม่สามารถอ่านไฟล์รูปภาพนี้ได้");
+      } finally {
+        dom.friendBookAvatarInput.value = "";
+      }
+    });
+
     dom.friendBookSearch.addEventListener("input", renderFriendBookList);
     dom.friendBookNewName.addEventListener("input", () => {
       dom.btnAddFriendToBook.disabled = !dom.friendBookNewName.value.trim();
+      renderFriendBookFormAvatar();
     });
     dom.friendBookNewName.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && dom.friendBookNewName.value.trim()) {
@@ -2467,16 +2782,40 @@
       if (!name) return;
 
       if (state.editingBookFriendId) {
+        const oldBookFriend = state.friendBook.find(
+          (f) => f.id === state.editingBookFriendId
+        );
         const updated = state.friendBook.map((f) =>
-          f.id === state.editingBookFriendId ? { ...f, name, promptPay: pp } : f
+          f.id === state.editingBookFriendId
+            ? { ...f, name, promptPay: pp, avatarUrl: state.friendBookAvatarDataUrl }
+            : f
         );
         state.friendBook = updated;
         saveLocalFriendBook(updated);
         updateQuickActionCounts();
         saveSavedFriendsToCloud(updated);
+
+        // Sync changes to current trip member if present
+        const matchKey = (oldBookFriend?.name || name).toLowerCase();
+        state.members = state.members.map((m) =>
+          m.name.toLowerCase() === matchKey
+            ? {
+                ...m,
+                name,
+                promptPay: pp || m.promptPay,
+                avatarUrl: state.friendBookAvatarDataUrl
+              }
+            : m
+        );
+        recalculateState();
         showMessage(`อัปเดตข้อมูล "${name}" ในสมุดแล้ว`);
       } else {
-        upsertFriendInBook(name, pp);
+        upsertFriendInBook(
+          name,
+          pp,
+          null,
+          state.friendBookAvatarDataUrl || undefined
+        );
         showMessage(`เพิ่ม "${name}" ลงสมุดประจำแล้ว`);
       }
 
