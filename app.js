@@ -2622,6 +2622,15 @@
     // Expense Editor Sheet Controls
     dom.expenseTitleInput.addEventListener("input", validateExpenseSheetForm);
     dom.expenseAmountInput.addEventListener("input", validateExpenseSheetForm);
+    dom.expenseDateInput.addEventListener("click", () => {
+      if (typeof dom.expenseDateInput.showPicker === "function") {
+        try {
+          dom.expenseDateInput.showPicker();
+        } catch (_) {
+          // Ignore if browser blocks or picker is already open
+        }
+      }
+    });
     dom.expenseDateInput.addEventListener("change", () => {
       state.expenseFormDateMillis = parseIsoDateToMillis(dom.expenseDateInput.value);
       dom.expenseDateDisplay.textContent = formatThaiDate(state.expenseFormDateMillis);
