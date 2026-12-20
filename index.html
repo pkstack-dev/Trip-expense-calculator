@@ -43,6 +43,10 @@
           <div class="brand-badge" aria-hidden="true">🏕️</div>
           <h1 class="brand-title">หารค่าทริป</h1>
 
+          <button type="button" id="btnHeroShareTrip" class="hero-icon-btn" title="แชร์ทริปให้เพื่อนช่วยกรอก" aria-label="แชร์ทริปให้เพื่อนช่วยกรอก">
+            <span class="material-symbols-rounded">group_add</span>
+          </button>
+
           <button type="button" id="btnToggleTheme" class="hero-icon-btn" title="สลับโหมดสี" aria-label="สลับโหมดสี">
             <span class="material-symbols-rounded" id="themeIcon">dark_mode</span>
           </button>
@@ -145,6 +149,25 @@
 
     <!-- MAIN CONTENT CARDS -->
     <main class="main-content">
+      <!-- SHARED TRIP LIVE STATUS BANNER -->
+      <section id="sharedTripBanner" class="shared-trip-banner hidden" aria-label="สถานะทริปที่แชร์">
+        <div class="shared-banner-left">
+          <div class="shared-banner-status">
+            <span class="shared-live-dot" id="sharedBannerDot"></span>
+            <span id="sharedBannerTitle">ทริปแชร์ร่วมกัน</span>
+            <span class="shared-role-badge" id="sharedBannerRole">เจ้าของ</span>
+          </div>
+          <div class="shared-banner-sub" id="sharedBannerSub">ซิงค์สดอัตโนมัติ · 1 คนมีสิทธิ์</div>
+        </div>
+        <div class="shared-banner-right">
+          <div class="shared-avatar-stack" id="sharedBannerAvatars"></div>
+          <button type="button" id="btnBannerManageShare" class="btn-shared-manage">
+            <span class="material-symbols-rounded">group</span>
+            <span>จัดการ</span>
+          </button>
+        </div>
+      </section>
+
       <!-- 1. MEMBERS CARD -->
       <section class="app-card members-card" id="membersCard" aria-label="สมาชิกในทริป">
         <div id="membersEmptyState" class="members-empty-wrap">
@@ -254,6 +277,11 @@
             <span>แชร์ข้อความ</span>
           </button>
         </div>
+
+        <button type="button" id="btnOpenShareTripSheet" class="btn btn-tonal btn-block">
+          <span class="material-symbols-rounded">group_add</span>
+          <span id="btnOpenShareTripText">แชร์ทริปให้เพื่อนช่วยกรอก</span>
+        </button>
 
         <button type="button" id="btnBottomSaveCloud" class="btn btn-outlined btn-block">
           <span class="material-symbols-rounded">cloud_upload</span>
@@ -447,6 +475,19 @@
           <p id="expenseSheetSubtitle" class="sheet-subtitle">เลือกหมวดหมู่ ใส่ยอดเงิน และเลือกคนร่วมหาร</p>
         </div>
 
+        <div id="expenseAuditStrip" class="expense-audit-strip hidden">
+          <div id="expenseAuditAvatar" class="avatar-circle avatar-xs"></div>
+          <div class="expense-audit-text">
+            <div id="expenseAuditLine">บันทึกโดย: -</div>
+            <div id="expenseAuditSub" class="expense-audit-sub hidden"></div>
+          </div>
+        </div>
+
+        <div id="expenseReadOnlyNotice" class="share-notice-box share-notice-warn hidden">
+          <span class="material-symbols-rounded">lock</span>
+          <span id="expenseReadOnlyNoticeText">ดูได้อย่างเดียว</span>
+        </div>
+
         <!-- Category Presets -->
         <div id="expenseCategoryPresets" class="category-chips-scroll"></div>
 
@@ -621,7 +662,7 @@
       <div class="sheet-body">
         <div class="sheet-header">
           <h3 id="cloudTripsTitle" class="sheet-title">ประวัติทริปบน Cloud</h3>
-          <p class="sheet-subtitle">แตะเพื่อโหลดทริปที่เคยบันทึกไว้กลับมาแก้ไข</p>
+          <p class="sheet-subtitle">แตะเพื่อโหลดทริปส่วนตัวหรือทริปที่แชร์ร่วมกับเพื่อน</p>
         </div>
 
         <div id="cloudTripsLoading" class="preview-loading hidden">
@@ -660,6 +701,132 @@
       <div class="dialog-actions">
         <button type="button" id="btnCancelNewTrip" class="btn-text">ยกเลิก</button>
         <button type="button" id="btnConfirmNewTrip" class="btn btn-primary">เริ่มทริปใหม่</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. Share / Collaborate Trip Sheet -->
+  <div id="sheetShareTrip" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shareTripSheetTitle">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-body">
+        <div class="sheet-header">
+          <h3 id="shareTripSheetTitle" class="sheet-title">แชร์ทริปให้เพื่อนช่วยกรอก</h3>
+          <p id="shareTripSheetSubtitle" class="sheet-subtitle">สร้างลิงก์เชิญให้เพื่อนล็อกอินและช่วยบันทึกค่าใช้จ่ายแบบเรียลไทม์ พร้อมระบุชื่อผู้บันทึก</p>
+        </div>
+
+        <!-- State A: Not Signed In -->
+        <div id="shareStateSignIn" class="share-state-box hidden">
+          <div class="empty-state">
+            <div class="empty-emoji-circle">🔐</div>
+            <h4 class="empty-title">กรุณาเข้าสู่ระบบด้วย Google ก่อน</h4>
+            <p class="empty-message">เพื่อสร้างลิงก์เชิญ จัดการสิทธิ์เพื่อน และระบุตัวตนผู้บันทึกรายการแต่ละรายการ</p>
+          </div>
+          <button type="button" id="btnShareSheetSignIn" class="btn btn-primary btn-block btn-lg">
+            <span class="material-symbols-rounded">login</span>
+            <span>เข้าสู่ระบบด้วย Google</span>
+          </button>
+        </div>
+
+        <!-- State B: Signed In, Not Yet Shared -->
+        <div id="shareStateSetup" class="share-state-box hidden">
+          <div class="share-feature-list">
+            <div class="share-feature-item">
+              <span class="material-symbols-rounded">sync</span>
+              <span>ซิงค์สดอัตโนมัติ หลายคนกรอกพร้อมกันได้ข้อมูลไม่ทับกัน</span>
+            </div>
+            <div class="share-feature-item">
+              <span class="material-symbols-rounded">badge</span>
+              <span>ระบุอัตโนมัติว่าค่าใช้จ่ายแต่ละรายการ <strong>ใครเป็นคนบันทึก</strong></span>
+            </div>
+            <div class="share-feature-item">
+              <span class="material-symbols-rounded">admin_panel_settings</span>
+              <span>เจ้าของทริปเปิด/ปิดการแก้ไข รีเซ็ตลิงก์ หรือถอนสิทธิ์เพื่อนได้ตลอดเวลา</span>
+            </div>
+          </div>
+
+          <div class="share-notice-box">
+            <span class="material-symbols-rounded">info</span>
+            <span>ระบบจะสร้างทริปในโหมดแชร์ (<code>sharedTrips</code>) โดยไม่กระทบประวัติทริปส่วนตัวเดิมในแอป Android</span>
+          </div>
+
+          <button type="button" id="btnCreateSharedTrip" class="btn btn-primary btn-block btn-lg">
+            <span class="material-symbols-rounded">link</span>
+            <span id="btnCreateSharedTripText">เปิดแชร์ทริปและสร้างลิงก์เชิญ</span>
+          </button>
+        </div>
+
+        <!-- State C: Active Shared Trip -->
+        <div id="shareStateActive" class="share-state-box hidden">
+          <div class="share-toggle-card" id="shareToggleCard">
+            <div class="share-toggle-info">
+              <div class="share-toggle-title" id="shareToggleTitle">เปิดให้เพื่อนช่วยกรอก</div>
+              <div class="share-toggle-sub" id="shareToggleSub">เพื่อนที่มีลิงก์สามารถเข้าร่วมและเพิ่มรายการได้</div>
+            </div>
+            <label class="switch" aria-label="เปิดหรือปิดให้เพื่อนช่วยกรอก">
+              <input type="checkbox" id="toggleShareEnabled" checked />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div id="shareInviteLinkSection" class="share-invite-section">
+            <div class="selector-label">ลิงก์เชิญเพื่อนร่วมกรอก</div>
+            <div class="share-link-row">
+              <input type="text" id="shareInviteLinkInput" class="share-link-input" readonly aria-label="ลิงก์เชิญเพื่อน" />
+              <button type="button" id="btnCopyShareLink" class="icon-filled-btn" title="คัดลอกลิงก์" aria-label="คัดลอกลิงก์">
+                <span class="material-symbols-rounded">content_copy</span>
+              </button>
+            </div>
+            <div class="share-link-actions">
+              <button type="button" id="btnNativeShareLink" class="btn btn-tonal btn-flex">
+                <span class="material-symbols-rounded">share</span>
+                <span>ส่งลิงก์ให้เพื่อน</span>
+              </button>
+              <button type="button" id="btnRegenerateShareLink" class="btn btn-outlined btn-flex">
+                <span class="material-symbols-rounded">refresh</span>
+                <span>รีเซ็ตลิงก์ใหม่</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="share-collaborators-section">
+            <div class="selector-header-row">
+              <div class="selector-label" id="shareCollaboratorsLabel">ผู้มีสิทธิ์ในทริป (1)</div>
+            </div>
+            <div id="shareCollaboratorsList" class="sheet-scroll-list"></div>
+          </div>
+
+          <div class="sheet-divider"></div>
+          <div class="share-footer-actions">
+            <button type="button" id="btnLeaveSharedTrip" class="btn btn-danger-outline btn-block hidden">
+              <span class="material-symbols-rounded">logout</span>
+              <span>ออกจากทริปที่แชร์นี้</span>
+            </button>
+            <button type="button" id="btnSaveSharedAsLocalCopy" class="btn btn-outlined btn-block">
+              <span class="material-symbols-rounded">content_paste</span>
+              <span>แยกสำเนาเป็นทริปส่วนตัว (ออฟไลน์)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 10. Join Shared Trip Dialog -->
+  <div id="dialogJoinSharedTrip" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="joinTripTitle">
+    <div class="alert-dialog">
+      <h3 id="joinTripTitle" class="dialog-title">เข้าร่วมทริปที่แชร์</h3>
+      <p id="joinTripText" class="dialog-text">คุณได้รับเชิญให้ร่วมบันทึกค่าใช้จ่ายในทริปนี้ กรุณาเข้าสู่ระบบด้วย Google เพื่อยืนยันสิทธิ์และให้ระบบระบุชื่อผู้บันทึกรายการ</p>
+      <div id="joinTripLoading" class="preview-loading hidden" style="padding: 12px 0;">
+        <div class="spinner"></div>
+        <span>กำลังตรวจสอบสิทธิ์และเข้าร่วมทริป...</span>
+      </div>
+      <div class="dialog-actions" id="joinTripActions">
+        <button type="button" id="btnCancelJoinTrip" class="btn-text">ยกเลิก</button>
+        <button type="button" id="btnConfirmJoinTrip" class="btn btn-primary">
+          <span class="material-symbols-rounded">login</span>
+          <span>เข้าสู่ระบบและเข้าร่วม</span>
+        </button>
       </div>
     </div>
   </div>

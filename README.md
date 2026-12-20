@@ -12,7 +12,8 @@
 - **แชร์สรุปเข้า LINE & สร้างรูปภาพสรุป (1080px PNG)**:
   - คัดลอกข้อความสรุปฟอร์แมต LINE
   - สร้างการ์ดรูปภาพสรุปความละเอียดสูง (`SummaryImageExporter`) สำหรับดาวน์โหลดหรือแชร์เข้าแชท
-- **ซิงค์ข้อมูลกับแอป Android ผ่าน Firebase Cloud**: ใช้โครงสร้างข้อมูล Firestore (`users/{uid}/trips` และ `users/{uid}.savedFriends`) เดียวกันกับแอป Android ทุกประการ
+- **แชร์ทริปให้เพื่อนช่วยกรอก (Real-time Collaboration)**: สร้างลิงก์เชิญ (`?sharedTrip=...&invite=...`) ให้เพื่อนล็อกอิน Google และช่วยบันทึกค่าใช้จ่ายแบบเรียลไทม์ผ่าน `sharedTrips/{tripId}/expenses` พร้อมระบุชื่อผู้บันทึกรายการ (`บันทึกโดย: ...`) แยกจากคนจ่าย เจ้าของทริปเปิด/ปิดการแก้ไข รีเซ็ตลิงก์ หรือถอนสิทธิ์เพื่อนได้ตลอดเวลา
+- **ซิงค์ข้อมูลกับแอป Android ผ่าน Firebase Cloud**: ใช้โครงสร้างข้อมูล Firestore (`users/{uid}/trips` และ `users/{uid}.savedFriends`) เดียวกันกับแอป Android ทุกประการ (โหมดแชร์แยกไปที่ `sharedTrips` เพื่อไม่กระทบแอปเดิม)
 
 ---
 
@@ -47,4 +48,12 @@ Trip-Web/
    ```
 3. ไปที่หน้า Repository บน GitHub -> **Settings** -> **Pages**
 4. ในหัวข้อ **Build and deployment** -> **Branch** เลือก `main` และโฟลเดอร์ `/ (root)` จากนั้นกด **Save**
-5.*(สำหรับ Google Sign-In)* ไปที่ **Firebase Console** (`trip-expense-calculator-9261b`) -> **Authentication** -> **Settings** -> **Authorized domains** แล้วเพิ่มโดเมน `<USERNAME>.github.io` เพื่อให้ล็อกอินด้วย Google บน GitHub Pages ได้ทันที
+5. *(สำหรับ Google Sign-In)* ไปที่ **Firebase Console** (`trip-expense-calculator-9261b`) -> **Authentication** -> **Settings** -> **Authorized domains** แล้วเพิ่มโดเมน `<USERNAME>.github.io` เพื่อให้ล็อกอินด้วย Google บน GitHub Pages ได้ทันที
+6. *(สำหรับฟีเจอร์แชร์ทริปให้เพื่อนช่วยกรอก)* ไปที่ **Firebase Console** -> **Firestore Database** -> **Rules** แล้วคัดลอกกฎจากไฟล์ `firestore.rules` ในโปรเจกต์ไปวางและกด **Publish**
+7. *(ถ้าต้องการให้เพื่อนอัปโหลด/ดูรูปสลิปใน Firebase Storage ร่วมกัน)* เพิ่ม rule ใน **Storage** -> **Rules**:
+   ```text
+   match /receipts/sharedTrips/{tripId}/{allPaths=**} {
+     allow read, write: if request.auth != null
+       && request.auth.uid in firestore.get(/databases/(default)/documents/sharedTrips/$(tripId)).data.allowedUids;
+   }
+   ```

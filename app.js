@@ -25,6 +25,11 @@
   let storage = null;
   let unsubscribeHistory = null;
   let unsubscribeUser = null;
+  let unsubscribeSharedTripsList = null;
+  let unsubscribeSharedTrip = null;
+  let unsubscribeSharedExpenses = null;
+  let sharedTripNameSyncTimer = null;
+  let isJoiningSharedTrip = false;
 
   function initFirebase() {
     if (typeof window.firebase === "undefined") {
@@ -51,6 +56,10 @@
           unsubscribeUser();
           unsubscribeUser = null;
         }
+        if (unsubscribeSharedTripsList) {
+          unsubscribeSharedTripsList();
+          unsubscribeSharedTripsList = null;
+        }
 
         if (currentUser && db) {
           const historyRef = db
@@ -75,6 +84,28 @@
               },
               (err) => {
                 console.warn("History listener warning:", err);
+              }
+            );
+
+          unsubscribeSharedTripsList = db
+            .collection("sharedTrips")
+            .where("allowedUids", "array-contains", currentUser.uid)
+            .onSnapshot(
+              (snapshot) => {
+                const loaded = [];
+                snapshot.forEach((docSnap) => {
+                  const data = docSnap.data() || {};
+                  loaded.push(normalizeSharedTripDoc(docSnap.id, data));
+                });
+                loaded.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
+                state.sharedTrips = loaded;
+                updateQuickActionCounts();
+                if (!dom.sheetCloudTrips.classList.contains("hidden")) {
+                  renderCloudTripsList();
+                }
+              },
+              (err) => {
+                console.warn("Shared trips listener warning:", err);
               }
             );
 
@@ -107,17 +138,62 @@
                 console.warn("User doc listener warning:", err);
               }
             );
+
+          if (state.pendingJoin) {
+            processPendingJoinSharedTrip();
+          } else if (state.sharedTripId) {
+            attachSharedTripListeners(state.sharedTripId);
+          }
+
+          if (!dom.sheetShareTrip.classList.contains("hidden")) {
+            renderShareTripSheet();
+          }
         } else {
+          detachSharedTripListeners();
           state.cloudTrips = [];
+          state.sharedTrips = [];
+          state.sharedTripMeta = null;
           state.friendBook = loadLocalFriendBook();
           updateQuickActionCounts();
+          renderSharedTripBanner();
           renderMembersSection();
+          renderExpensesSection();
           renderFriendBookList();
+          if (!dom.sheetShareTrip.classList.contains("hidden")) {
+            renderShareTripSheet();
+          }
+          if (state.pendingJoin) {
+            showJoinSharedTripDialog("signin");
+          }
         }
       });
     } catch (err) {
       console.warn("Firebase init error:", err);
     }
+  }
+
+  function normalizeExpenseDoc(id, e = {}) {
+    const parsedMillis = e.date
+      ? parseIsoDateToMillis(e.date)
+      : Number(e.dateMillis || e.createdAtMs) || Date.now();
+    return {
+      id: id || e.id || generateId("exp_"),
+      title: e.title || "",
+      amount: Number(e.amount) || 0,
+      dateMillis: parsedMillis,
+      payerId: e.payerId || "",
+      participantIds: Array.isArray(e.participantIds) ? e.participantIds : [],
+      receiptImageBase64: normalizeReceiptDataUrl(e.receiptUrl || e.receiptImageBase64),
+      createdByUid: e.createdByUid || "",
+      createdByName: e.createdByName || "",
+      createdByEmail: e.createdByEmail || "",
+      createdByAvatar: e.createdByAvatar || "",
+      createdAtMs: Number(e.createdAtMs) || parsedMillis,
+      updatedByUid: e.updatedByUid || "",
+      updatedByName: e.updatedByName || "",
+      updatedByAvatar: e.updatedByAvatar || "",
+      updatedAtMs: Number(e.updatedAtMs) || 0
+    };
   }
 
   function normalizeCloudTripDoc(id, data) {
@@ -132,23 +208,11 @@
       avatarUrl: m.avatarUrl || ""
     }));
 
-    const expenses = rawExpenses.map((e) => {
-      const parsedMillis = e.date
-        ? parseIsoDateToMillis(e.date)
-        : Number(e.createdAtMs) || Date.now();
-      return {
-        id: e.id || generateId("exp_"),
-        title: e.title || "",
-        amount: Number(e.amount) || 0,
-        dateMillis: parsedMillis,
-        payerId: e.payerId || "",
-        participantIds: Array.isArray(e.participantIds) ? e.participantIds : [],
-        receiptImageBase64: normalizeReceiptDataUrl(e.receiptUrl || e.receiptImageBase64)
-      };
-    });
+    const expenses = rawExpenses.map((e) => normalizeExpenseDoc(e.id, e));
 
     return {
       id,
+      isShared: false,
       tripName: data.tripName || "ทริปไม่มีชื่อ",
       date: data.date || "",
       totalAmount:
@@ -158,6 +222,40 @@
       summaryText: data.summaryText || "",
       members,
       expenses
+    };
+  }
+
+  function normalizeSharedTripDoc(id, data = {}) {
+    const rawMembers = Array.isArray(data.friendsData) ? data.friendsData : [];
+    const members = rawMembers.map((m) => ({
+      id: m.id || generateId("m_"),
+      name: m.name || "",
+      promptPay: m.promptPay || "",
+      headcount: Math.max(1, Number(m.headcount) || 1),
+      avatarUrl: m.avatarUrl || ""
+    }));
+
+    return {
+      id,
+      isShared: true,
+      tripName: data.tripName || "ทริปไม่มีชื่อ",
+      date: data.date || "",
+      ownerUid: data.ownerUid || "",
+      ownerName: data.ownerName || "",
+      ownerEmail: data.ownerEmail || "",
+      ownerAvatar: data.ownerAvatar || "",
+      inviteToken: data.inviteToken || "",
+      shareEnabled: data.shareEnabled !== false,
+      allowedUids: Array.isArray(data.allowedUids) ? data.allowedUids : [],
+      collaborators:
+        data.collaborators && typeof data.collaborators === "object"
+          ? data.collaborators
+          : {},
+      totalAmount: Number(data.totalAmount) || 0,
+      expensesCount: Number(data.expensesCount) || 0,
+      updatedAtMs: Number(data.updatedAtMs) || 0,
+      members,
+      expenses: []
     };
   }
 
@@ -511,10 +609,33 @@
     }
   }
 
+  function parseJoinParamsFromUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const tripId = (params.get("sharedTrip") || "").trim();
+      const token = (params.get("invite") || "").trim();
+      if (tripId && token) {
+        return { tripId, token };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function clearJoinParamsFromUrl() {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("sharedTrip");
+      url.searchParams.delete("invite");
+      const clean = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState({}, document.title, clean);
+    } catch (_) {}
+  }
+
   function saveActiveDraft() {
     try {
       const draft = {
         tripId: state.tripId,
+        sharedTripId: state.sharedTripId,
         tripName: state.tripName,
         members: state.members,
         expenses: state.expenses
@@ -527,6 +648,8 @@
 
   const state = {
     tripId: savedDraft?.tripId || "",
+    sharedTripId: savedDraft?.sharedTripId || "",
+    sharedTripMeta: null,
     tripName: savedDraft?.tripName || defaultTripName(),
     members: Array.isArray(savedDraft?.members) ? savedDraft.members : [],
     expenses: Array.isArray(savedDraft?.expenses) ? savedDraft.expenses : [],
@@ -536,6 +659,8 @@
     isDarkMode: loadDarkModePref(),
     currentUser: null,
     cloudTrips: [],
+    sharedTrips: [],
+    pendingJoin: parseJoinParamsFromUrl(),
     isLoadingCloud: false,
 
     // Sheet / Modal temporary state
@@ -567,6 +692,7 @@
 
   const dom = {
     metaThemeColor: document.getElementById("metaThemeColor"),
+    btnHeroShareTrip: document.getElementById("btnHeroShareTrip"),
     btnToggleTheme: document.getElementById("btnToggleTheme"),
     themeIcon: document.getElementById("themeIcon"),
 
@@ -597,6 +723,15 @@
     qaSaveLabel: document.getElementById("qaSaveLabel"),
     qaNewTrip: document.getElementById("qaNewTrip"),
 
+    // Shared Trip Banner
+    sharedTripBanner: document.getElementById("sharedTripBanner"),
+    sharedBannerDot: document.getElementById("sharedBannerDot"),
+    sharedBannerTitle: document.getElementById("sharedBannerTitle"),
+    sharedBannerRole: document.getElementById("sharedBannerRole"),
+    sharedBannerSub: document.getElementById("sharedBannerSub"),
+    sharedBannerAvatars: document.getElementById("sharedBannerAvatars"),
+    btnBannerManageShare: document.getElementById("btnBannerManageShare"),
+
     // Members Card
     membersEmptyState: document.getElementById("membersEmptyState"),
     btnEmptyAddMember: document.getElementById("btnEmptyAddMember"),
@@ -626,6 +761,8 @@
     btnCopyLineSummary: document.getElementById("btnCopyLineSummary"),
     btnShareImageSummary: document.getElementById("btnShareImageSummary"),
     btnShareTextSummary: document.getElementById("btnShareTextSummary"),
+    btnOpenShareTripSheet: document.getElementById("btnOpenShareTripSheet"),
+    btnOpenShareTripText: document.getElementById("btnOpenShareTripText"),
     btnBottomSaveCloud: document.getElementById("btnBottomSaveCloud"),
     btnBottomSaveCloudText: document.getElementById("btnBottomSaveCloudText"),
     fabAddExpense: document.getElementById("fabAddExpense"),
@@ -669,6 +806,12 @@
     sheetExpenseEditor: document.getElementById("sheetExpenseEditor"),
     expenseSheetTitle: document.getElementById("expenseSheetTitle"),
     expenseSheetSubtitle: document.getElementById("expenseSheetSubtitle"),
+    expenseAuditStrip: document.getElementById("expenseAuditStrip"),
+    expenseAuditAvatar: document.getElementById("expenseAuditAvatar"),
+    expenseAuditLine: document.getElementById("expenseAuditLine"),
+    expenseAuditSub: document.getElementById("expenseAuditSub"),
+    expenseReadOnlyNotice: document.getElementById("expenseReadOnlyNotice"),
+    expenseReadOnlyNoticeText: document.getElementById("expenseReadOnlyNoticeText"),
     expenseCategoryPresets: document.getElementById("expenseCategoryPresets"),
     expenseTitleInput: document.getElementById("expenseTitleInput"),
     expenseAmountInput: document.getElementById("expenseAmountInput"),
@@ -729,6 +872,39 @@
     dialogNewTripConfirm: document.getElementById("dialogNewTripConfirm"),
     btnCancelNewTrip: document.getElementById("btnCancelNewTrip"),
     btnConfirmNewTrip: document.getElementById("btnConfirmNewTrip"),
+
+    // Share Trip Sheet
+    sheetShareTrip: document.getElementById("sheetShareTrip"),
+    shareTripSheetTitle: document.getElementById("shareTripSheetTitle"),
+    shareTripSheetSubtitle: document.getElementById("shareTripSheetSubtitle"),
+    shareStateSignIn: document.getElementById("shareStateSignIn"),
+    btnShareSheetSignIn: document.getElementById("btnShareSheetSignIn"),
+    shareStateSetup: document.getElementById("shareStateSetup"),
+    btnCreateSharedTrip: document.getElementById("btnCreateSharedTrip"),
+    btnCreateSharedTripText: document.getElementById("btnCreateSharedTripText"),
+    shareStateActive: document.getElementById("shareStateActive"),
+    shareToggleCard: document.getElementById("shareToggleCard"),
+    shareToggleTitle: document.getElementById("shareToggleTitle"),
+    shareToggleSub: document.getElementById("shareToggleSub"),
+    toggleShareEnabled: document.getElementById("toggleShareEnabled"),
+    shareInviteLinkSection: document.getElementById("shareInviteLinkSection"),
+    shareInviteLinkInput: document.getElementById("shareInviteLinkInput"),
+    btnCopyShareLink: document.getElementById("btnCopyShareLink"),
+    btnNativeShareLink: document.getElementById("btnNativeShareLink"),
+    btnRegenerateShareLink: document.getElementById("btnRegenerateShareLink"),
+    shareCollaboratorsLabel: document.getElementById("shareCollaboratorsLabel"),
+    shareCollaboratorsList: document.getElementById("shareCollaboratorsList"),
+    btnLeaveSharedTrip: document.getElementById("btnLeaveSharedTrip"),
+    btnSaveSharedAsLocalCopy: document.getElementById("btnSaveSharedAsLocalCopy"),
+
+    // Join Shared Trip Dialog
+    dialogJoinSharedTrip: document.getElementById("dialogJoinSharedTrip"),
+    joinTripTitle: document.getElementById("joinTripTitle"),
+    joinTripText: document.getElementById("joinTripText"),
+    joinTripLoading: document.getElementById("joinTripLoading"),
+    joinTripActions: document.getElementById("joinTripActions"),
+    btnCancelJoinTrip: document.getElementById("btnCancelJoinTrip"),
+    btnConfirmJoinTrip: document.getElementById("btnConfirmJoinTrip"),
 
     snackbar: document.getElementById("snackbar")
   };
@@ -911,16 +1087,27 @@
           : "สมุดเพื่อน";
     }
     if (dom.qaHistoryLabel) {
+      const totalCloudCount = state.cloudTrips.length + state.sharedTrips.length;
       dom.qaHistoryLabel.textContent =
-        state.currentUser && state.cloudTrips.length > 0
-          ? `ประวัติ (${state.cloudTrips.length})`
+        state.currentUser && totalCloudCount > 0
+          ? `ประวัติ (${totalCloudCount})`
           : "ประวัติ";
     }
     if (!state.isLoadingCloud) {
-      dom.qaSaveLabel.textContent = state.tripId ? "อัปเดต Cloud" : "บันทึก Cloud";
-      dom.btnBottomSaveCloudText.textContent = state.tripId
-        ? "อัปเดตทริปนี้บน Cloud"
-        : "บันทึกทริปขึ้น Cloud";
+      if (isSharedTripActive()) {
+        dom.qaSaveLabel.textContent = "ซิงค์สดแล้ว";
+        dom.btnBottomSaveCloudText.textContent = "ซิงค์ทริปแชร์อัตโนมัติแล้ว";
+      } else {
+        dom.qaSaveLabel.textContent = state.tripId ? "อัปเดต Cloud" : "บันทึก Cloud";
+        dom.btnBottomSaveCloudText.textContent = state.tripId
+          ? "อัปเดตทริปนี้บน Cloud"
+          : "บันทึกทริปขึ้น Cloud";
+      }
+    }
+    if (dom.btnOpenShareTripText) {
+      dom.btnOpenShareTripText.textContent = isSharedTripActive()
+        ? "จัดการสิทธิ์และลิงก์แชร์ทริป"
+        : "แชร์ทริปให้เพื่อนช่วยกรอก";
     }
   }
 
@@ -973,6 +1160,26 @@
       showMessage("กรุณาเข้าสู่ระบบด้วย Google ก่อนบันทึกทริป");
       return;
     }
+    if (isSharedTripActive()) {
+      if (!canCurrentUserEditSharedTrip()) {
+        showMessage("ทริปนี้ถูกปิดรับการแก้ไขชั่วคราว");
+        return;
+      }
+      setCloudLoading(true);
+      try {
+        await syncSharedTripMetaFields({
+          tripName: (state.tripName || "").trim() || defaultTripName(),
+          friendsData: serializeMembers(state.members)
+        });
+        await syncSharedTripTotals();
+        showMessage("☁️ ซิงค์ข้อมูลทริปแชร์เรียบร้อยแล้ว!");
+      } catch (err) {
+        showMessage(`ซิงค์ไม่สำเร็จ: ${err.message}`);
+      } finally {
+        setCloudLoading(false);
+      }
+      return;
+    }
     if (state.members.length === 0 && state.expenses.length === 0) {
       showMessage("ยังไม่มีข้อมูลเพื่อนหรือค่าใช้จ่ายให้บันทึก");
       return;
@@ -998,22 +1205,25 @@
         summaryText,
         friendsCount: state.members.length,
         expensesCount: state.expenses.length,
-        friendsData: state.members.map((m) => ({
-          id: m.id,
-          name: m.name,
-          promptPay: m.promptPay || "",
-          headcount: Math.max(1, Number(m.headcount) || 1),
-          avatarUrl: m.avatarUrl || ""
-        })),
+        friendsData: serializeMembers(state.members),
         expensesData: state.expenses.map((e) => ({
           id: e.id,
-          createdAtMs: e.dateMillis,
+          createdAtMs: e.createdAtMs || e.dateMillis,
+          dateMillis: e.dateMillis,
           date: toIsoDateString(e.dateMillis),
           title: e.title,
           amount: Number(e.amount || 0),
           payerId: e.payerId,
           participantIds: e.participantIds || [],
-          receiptUrl: normalizeReceiptDataUrl(e.receiptImageBase64)
+          receiptUrl: normalizeReceiptDataUrl(e.receiptImageBase64),
+          createdByUid: e.createdByUid || "",
+          createdByName: e.createdByName || "",
+          createdByEmail: e.createdByEmail || "",
+          createdByAvatar: e.createdByAvatar || "",
+          updatedByUid: e.updatedByUid || "",
+          updatedByName: e.updatedByName || "",
+          updatedByAvatar: e.updatedByAvatar || "",
+          updatedAtMs: e.updatedAtMs || 0
         }))
       };
 
@@ -1045,7 +1255,7 @@
       showMessage("กรุณาเข้าสู่ระบบด้วย Google ก่อนดูประวัติ");
       return;
     }
-    if (state.cloudTrips.length > 0) {
+    if (state.cloudTrips.length > 0 || state.sharedTrips.length > 0) {
       renderCloudTripsList();
       return;
     }
@@ -1097,6 +1307,570 @@
     } catch (err) {
       showMessage(`ไม่สามารถลบได้: ${err.message}`);
     }
+  }
+
+  // ============================================================================
+  // 8.5 Shared Collaborative Trips (sharedTrips + expenses subcollection)
+  // ============================================================================
+
+  function serializeMembers(members = []) {
+    return members.map((m) => ({
+      id: m.id,
+      name: m.name,
+      promptPay: m.promptPay || "",
+      headcount: Math.max(1, Number(m.headcount) || 1),
+      avatarUrl: m.avatarUrl || ""
+    }));
+  }
+
+  function getCurrentUserMeta() {
+    const u = state.currentUser;
+    if (!u) {
+      return { uid: "", name: "", email: "", avatarUrl: "" };
+    }
+    const name = (u.displayName || "").trim() || (u.email || "").split("@")[0] || "ผู้ใช้";
+    return {
+      uid: u.uid,
+      name,
+      email: u.email || "",
+      avatarUrl: u.photoURL || ""
+    };
+  }
+
+  function generateInviteToken() {
+    if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 14)}`;
+  }
+
+  function buildShareInviteUrl(tripId, token) {
+    const base =
+      window.location.protocol === "file:"
+        ? `${window.location.pathname}`
+        : `${window.location.origin}${window.location.pathname}`;
+    return `${base}?sharedTrip=${encodeURIComponent(tripId)}&invite=${encodeURIComponent(token)}`;
+  }
+
+  function isSharedTripActive() {
+    return Boolean(state.sharedTripId && state.sharedTripMeta);
+  }
+
+  function isCurrentUserTripOwner() {
+    if (!isSharedTripActive()) return true;
+    return Boolean(
+      state.currentUser && state.sharedTripMeta.ownerUid === state.currentUser.uid
+    );
+  }
+
+  function canCurrentUserEditSharedTrip() {
+    if (!isSharedTripActive()) return true;
+    if (!state.currentUser) return false;
+    if (isCurrentUserTripOwner()) return true;
+    return Boolean(
+      state.sharedTripMeta.shareEnabled &&
+        (state.sharedTripMeta.allowedUids || []).includes(state.currentUser.uid)
+    );
+  }
+
+  function canCurrentUserEditExpense(expense) {
+    if (!expense) return canCurrentUserEditSharedTrip();
+    if (!isSharedTripActive()) return true;
+    if (!state.currentUser) return false;
+    if (isCurrentUserTripOwner()) return true;
+    return Boolean(
+      canCurrentUserEditSharedTrip() && expense.createdByUid === state.currentUser.uid
+    );
+  }
+
+  function detachSharedTripListeners() {
+    if (unsubscribeSharedTrip) {
+      unsubscribeSharedTrip();
+      unsubscribeSharedTrip = null;
+    }
+    if (unsubscribeSharedExpenses) {
+      unsubscribeSharedExpenses();
+      unsubscribeSharedExpenses = null;
+    }
+    if (sharedTripNameSyncTimer) {
+      clearTimeout(sharedTripNameSyncTimer);
+      sharedTripNameSyncTimer = null;
+    }
+  }
+
+  function exitSharedTripMode(clearData = false) {
+    detachSharedTripListeners();
+    state.sharedTripId = "";
+    state.sharedTripMeta = null;
+    if (clearData) {
+      state.tripId = "";
+      state.tripName = defaultTripName();
+      state.members = [];
+      state.expenses = [];
+      dom.tripNameInput.value = state.tripName;
+    }
+    recalculateState();
+  }
+
+  function attachSharedTripListeners(tripId) {
+    if (!db || !state.currentUser || !tripId) return;
+    detachSharedTripListeners();
+
+    const tripRef = db.collection("sharedTrips").doc(tripId);
+    const expensesRef = tripRef.collection("expenses");
+
+    unsubscribeSharedTrip = tripRef.onSnapshot(
+      (docSnap) => {
+        if (!docSnap.exists) {
+          showMessage("ทริปที่แชร์นี้ถูกลบแล้ว");
+          exitSharedTripMode(false);
+          return;
+        }
+        const data = docSnap.data() || {};
+        const normalized = normalizeSharedTripDoc(docSnap.id, data);
+        if (
+          state.currentUser &&
+          !(normalized.allowedUids || []).includes(state.currentUser.uid)
+        ) {
+          showMessage("คุณไม่มีสิทธิ์เข้าถึงทริปที่แชร์นี้แล้ว");
+          exitSharedTripMode(true);
+          return;
+        }
+
+        state.sharedTripId = tripId;
+        state.sharedTripMeta = {
+          ownerUid: normalized.ownerUid,
+          ownerName: normalized.ownerName,
+          ownerEmail: normalized.ownerEmail,
+          ownerAvatar: normalized.ownerAvatar,
+          inviteToken: normalized.inviteToken,
+          shareEnabled: normalized.shareEnabled,
+          allowedUids: normalized.allowedUids,
+          collaborators: normalized.collaborators
+        };
+        if (document.activeElement !== dom.tripNameInput) {
+          state.tripName = normalized.tripName;
+        }
+        state.members = normalized.members;
+        recalculateState();
+
+        if (!dom.sheetShareTrip.classList.contains("hidden")) {
+          renderShareTripSheet();
+        }
+      },
+      (err) => {
+        console.warn("Shared trip doc listener warning:", err);
+        if (err.code === "permission-denied") {
+          showMessage("ไม่มีสิทธิ์เข้าถึงทริปที่แชร์นี้ (กรุณาตรวจสอบลิงก์หรือ Firestore Rules)");
+          exitSharedTripMode(false);
+        }
+      }
+    );
+
+    unsubscribeSharedExpenses = expensesRef
+      .orderBy("createdAtMs", "asc")
+      .onSnapshot(
+        (snapshot) => {
+          const loaded = [];
+          snapshot.forEach((docSnap) => {
+            loaded.push(normalizeExpenseDoc(docSnap.id, docSnap.data() || {}));
+          });
+          state.expenses = loaded;
+          recalculateState();
+        },
+        (err) => {
+          console.warn("Shared expenses listener warning:", err);
+        }
+      );
+  }
+
+  async function syncSharedTripMetaFields(partial) {
+    if (!db || !state.sharedTripId || !state.currentUser) return;
+    await db
+      .collection("sharedTrips")
+      .doc(state.sharedTripId)
+      .update({
+        ...partial,
+        updatedAtMs: Date.now(),
+        updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      });
+  }
+
+  async function syncSharedTripTotals() {
+    if (!db || !state.sharedTripId || !state.currentUser) return;
+    const totalAmount = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+    await db
+      .collection("sharedTrips")
+      .doc(state.sharedTripId)
+      .update({
+        totalAmount,
+        expensesCount: state.expenses.length,
+        date: new Date().toLocaleString("th-TH"),
+        updatedAtMs: Date.now(),
+        updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      });
+  }
+
+  async function saveSharedExpenseToCloud(expense, isNew) {
+    if (!db || !state.sharedTripId || !state.currentUser) return;
+    const docRef = db
+      .collection("sharedTrips")
+      .doc(state.sharedTripId)
+      .collection("expenses")
+      .doc(expense.id);
+
+    const payload = {
+      id: expense.id,
+      title: expense.title,
+      amount: Number(expense.amount || 0),
+      dateMillis: expense.dateMillis,
+      date: toIsoDateString(expense.dateMillis),
+      payerId: expense.payerId,
+      participantIds: expense.participantIds || [],
+      receiptUrl: normalizeReceiptDataUrl(expense.receiptImageBase64),
+      createdByUid: expense.createdByUid || "",
+      createdByName: expense.createdByName || "",
+      createdByEmail: expense.createdByEmail || "",
+      createdByAvatar: expense.createdByAvatar || "",
+      createdAtMs: expense.createdAtMs || Date.now(),
+      updatedByUid: expense.updatedByUid || "",
+      updatedByName: expense.updatedByName || "",
+      updatedByAvatar: expense.updatedByAvatar || "",
+      updatedAtMs: expense.updatedAtMs || Date.now(),
+      updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+    };
+
+    if (isNew) {
+      payload.createdAt = window.firebase.firestore.FieldValue.serverTimestamp();
+      await docRef.set(payload);
+    } else {
+      await docRef.set(payload, { merge: true });
+    }
+    await syncSharedTripTotals();
+  }
+
+  async function deleteSharedExpenseFromCloud(expenseId) {
+    if (!db || !state.sharedTripId || !state.currentUser) return;
+    await db
+      .collection("sharedTrips")
+      .doc(state.sharedTripId)
+      .collection("expenses")
+      .doc(expenseId)
+      .delete();
+    await syncSharedTripTotals();
+  }
+
+  async function createSharedTripFromCurrent() {
+    if (!db || !state.currentUser) {
+      showMessage("กรุณาเข้าสู่ระบบด้วย Google ก่อนแชร์ทริป");
+      return;
+    }
+
+    dom.btnCreateSharedTrip.disabled = true;
+    dom.btnCreateSharedTripText.textContent = "กำลังสร้างลิงก์แชร์...";
+    try {
+      const me = getCurrentUserMeta();
+      const inviteToken = generateInviteToken();
+      const finalTripName = (state.tripName || "").trim() || defaultTripName();
+      const totalAmount = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const nowMs = Date.now();
+
+      const tripRef = db.collection("sharedTrips").doc();
+      const batch = db.batch();
+
+      batch.set(tripRef, {
+        tripName: finalTripName,
+        date: new Date().toLocaleString("th-TH"),
+        ownerUid: me.uid,
+        ownerName: me.name,
+        ownerEmail: me.email,
+        ownerAvatar: me.avatarUrl,
+        inviteToken,
+        shareEnabled: true,
+        allowedUids: [me.uid],
+        collaborators: {
+          [me.uid]: {
+            uid: me.uid,
+            name: me.name,
+            email: me.email,
+            avatarUrl: me.avatarUrl,
+            role: "owner",
+            joinedAtMs: nowMs
+          }
+        },
+        friendsData: serializeMembers(state.members),
+        totalAmount,
+        expensesCount: state.expenses.length,
+        createdAtMs: nowMs,
+        updatedAtMs: nowMs,
+        createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
+        updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      state.expenses.forEach((exp) => {
+        const expRef = tripRef.collection("expenses").doc(exp.id);
+        batch.set(expRef, {
+          id: exp.id,
+          title: exp.title,
+          amount: Number(exp.amount || 0),
+          dateMillis: exp.dateMillis,
+          date: toIsoDateString(exp.dateMillis),
+          payerId: exp.payerId,
+          participantIds: exp.participantIds || [],
+          receiptUrl: normalizeReceiptDataUrl(exp.receiptImageBase64),
+          createdByUid: exp.createdByUid || me.uid,
+          createdByName: exp.createdByName || me.name,
+          createdByEmail: exp.createdByEmail || me.email,
+          createdByAvatar: exp.createdByAvatar || me.avatarUrl,
+          createdAtMs: exp.createdAtMs || exp.dateMillis || nowMs,
+          createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
+          updatedAtMs: nowMs,
+          updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+        });
+      });
+
+      await batch.commit();
+
+      state.tripId = "";
+      state.sharedTripId = tripRef.id;
+      state.sharedTripMeta = {
+        ownerUid: me.uid,
+        ownerName: me.name,
+        ownerEmail: me.email,
+        ownerAvatar: me.avatarUrl,
+        inviteToken,
+        shareEnabled: true,
+        allowedUids: [me.uid],
+        collaborators: {
+          [me.uid]: {
+            uid: me.uid,
+            name: me.name,
+            email: me.email,
+            avatarUrl: me.avatarUrl,
+            role: "owner",
+            joinedAtMs: nowMs
+          }
+        }
+      };
+
+      saveActiveDraft();
+      attachSharedTripListeners(tripRef.id);
+      renderShareTripSheet();
+      renderSharedTripBanner();
+      updateQuickActionCounts();
+      showMessage("🎉 เปิดโหมดแชร์ทริปและสร้างลิงก์เชิญเรียบร้อย!");
+    } catch (err) {
+      showMessage(`ไม่สามารถสร้างลิงก์แชร์ได้: ${err.message}`);
+    } finally {
+      dom.btnCreateSharedTrip.disabled = false;
+      dom.btnCreateSharedTripText.textContent = "เปิดแชร์ทริปและสร้างลิงก์เชิญ";
+    }
+  }
+
+  function showJoinSharedTripDialog(mode = "signin", errorText = "") {
+    if (!dom.dialogJoinSharedTrip) return;
+    const isJoining = mode === "joining";
+    const isError = mode === "error";
+
+    dom.joinTripLoading.classList.toggle("hidden", !isJoining);
+    dom.joinTripActions.classList.toggle("hidden", isJoining);
+    dom.btnConfirmJoinTrip.classList.toggle("hidden", isError);
+
+    if (isJoining) {
+      dom.joinTripTitle.textContent = "กำลังเข้าร่วมทริป...";
+      dom.joinTripText.textContent = "โปรดรอสักครู่ ระบบกำลังยืนยันสิทธิ์ของคุณ";
+    } else if (isError) {
+      dom.joinTripTitle.textContent = "ไม่สามารถเข้าร่วมทริปได้";
+      dom.joinTripText.textContent =
+        errorText || "ลิงก์เชิญอาจถูกปิดรับการแก้ไข หมดอายุ หรือไม่มีสิทธิ์เข้าถึง";
+    } else {
+      dom.joinTripTitle.textContent = "เข้าร่วมทริปที่แชร์";
+      dom.joinTripText.textContent =
+        "คุณได้รับเชิญให้ร่วมบันทึกค่าใช้จ่ายในทริปนี้ กรุณาเข้าสู่ระบบด้วย Google เพื่อยืนยันสิทธิ์และให้ระบบระบุชื่อผู้บันทึกรายการ";
+    }
+
+    dom.dialogJoinSharedTrip.classList.remove("hidden");
+  }
+
+  async function processPendingJoinSharedTrip() {
+    if (!state.pendingJoin || !state.currentUser || !db || isJoiningSharedTrip) return;
+    const { tripId, token } = state.pendingJoin;
+    isJoiningSharedTrip = true;
+    showJoinSharedTripDialog("joining");
+
+    try {
+      const tripRef = db.collection("sharedTrips").doc(tripId);
+      let alreadyMember = false;
+      try {
+        const snap = await tripRef.get();
+        if (snap.exists) {
+          alreadyMember = true;
+        }
+      } catch (readErr) {
+        if (readErr.code !== "permission-denied") {
+          throw readErr;
+        }
+      }
+
+      if (!alreadyMember) {
+        const me = getCurrentUserMeta();
+        await tripRef.update({
+          allowedUids: window.firebase.firestore.FieldValue.arrayUnion(me.uid),
+          [`collaborators.${me.uid}`]: {
+            uid: me.uid,
+            name: me.name,
+            email: me.email,
+            avatarUrl: me.avatarUrl,
+            role: "editor",
+            joinedAtMs: Date.now()
+          },
+          lastJoinToken: token,
+          updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+        });
+      }
+
+      clearJoinParamsFromUrl();
+      state.pendingJoin = null;
+      state.tripId = "";
+      state.sharedTripId = tripId;
+      saveActiveDraft();
+      dom.dialogJoinSharedTrip.classList.add("hidden");
+      attachSharedTripListeners(tripId);
+      showMessage("✅ เข้าร่วมทริปที่แชร์เรียบร้อยแล้ว!");
+    } catch (err) {
+      console.warn("Join shared trip error:", err);
+      const msg =
+        err.code === "permission-denied"
+          ? "ไม่สามารถเข้าร่วมได้ ลิงก์เชิญอาจถูกปิด รีเซ็ตใหม่แล้ว หรือยังไม่ได้ตั้งค่า Firestore Security Rules"
+          : `ไม่สามารถเข้าร่วมทริปได้: ${err.message}`;
+      showJoinSharedTripDialog("error", msg);
+      clearJoinParamsFromUrl();
+      state.pendingJoin = null;
+    } finally {
+      isJoiningSharedTrip = false;
+    }
+  }
+
+  async function toggleSharedTripEnabled(enabled) {
+    if (!isSharedTripActive() || !isCurrentUserTripOwner() || !db) return;
+    try {
+      await syncSharedTripMetaFields({ shareEnabled: Boolean(enabled) });
+      showMessage(
+        enabled
+          ? "เปิดให้เพื่อนเข้าร่วมและช่วยกรอกค่าใช้จ่ายแล้ว"
+          : "ปิดรับการแก้ไขจากเพื่อนชั่วคราวแล้ว"
+      );
+    } catch (err) {
+      showMessage(`อัปเดตสถานะไม่สำเร็จ: ${err.message}`);
+      dom.toggleShareEnabled.checked = Boolean(state.sharedTripMeta?.shareEnabled);
+    }
+  }
+
+  async function regenerateSharedTripToken() {
+    if (!isSharedTripActive() || !isCurrentUserTripOwner() || !db) return;
+    if (
+      !window.confirm(
+        "ต้องการรีเซ็ตลิงก์เชิญใหม่หรือไม่? (ลิงก์เดิมจะใช้เข้าร่วมไม่ได้อีก แต่เพื่อนที่เข้าร่วมแล้วจะยังมีสิทธิ์อยู่จนกว่าจะถูกลบ)"
+      )
+    ) {
+      return;
+    }
+    try {
+      const newToken = generateInviteToken();
+      await syncSharedTripMetaFields({ inviteToken: newToken });
+      showMessage("รีเซ็ตลิงก์เชิญใหม่เรียบร้อยแล้ว");
+    } catch (err) {
+      showMessage(`รีเซ็ตลิงก์ไม่สำเร็จ: ${err.message}`);
+    }
+  }
+
+  async function removeCollaboratorFromSharedTrip(targetUid, targetName) {
+    if (!isSharedTripActive() || !isCurrentUserTripOwner() || !db) return;
+    if (targetUid === state.currentUser?.uid) return;
+    if (!window.confirm(`ต้องการถอนสิทธิ์ของ "${targetName}" ออกจากทริปนี้หรือไม่?`)) {
+      return;
+    }
+    try {
+      await db
+        .collection("sharedTrips")
+        .doc(state.sharedTripId)
+        .update({
+          allowedUids: window.firebase.firestore.FieldValue.arrayRemove(targetUid),
+          [`collaborators.${targetUid}`]:
+            window.firebase.firestore.FieldValue.delete(),
+          updatedAtMs: Date.now(),
+          updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+        });
+      showMessage(`ลบสิทธิ์ของ "${targetName}" เรียบร้อยแล้ว`);
+    } catch (err) {
+      showMessage(`ไม่สามารถลบสิทธิ์ได้: ${err.message}`);
+    }
+  }
+
+  async function leaveCurrentSharedTrip() {
+    if (!isSharedTripActive() || isCurrentUserTripOwner() || !db || !state.currentUser) {
+      return;
+    }
+    if (!window.confirm("ต้องการออกจากทริปที่แชร์นี้หรือไม่?")) return;
+    const myUid = state.currentUser.uid;
+    const tripId = state.sharedTripId;
+    try {
+      await db
+        .collection("sharedTrips")
+        .doc(tripId)
+        .update({
+          allowedUids: window.firebase.firestore.FieldValue.arrayRemove(myUid),
+          [`collaborators.${myUid}`]: window.firebase.firestore.FieldValue.delete(),
+          updatedAtMs: Date.now(),
+          updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+        });
+      dom.sheetShareTrip.classList.add("hidden");
+      exitSharedTripMode(true);
+      showMessage("ออกจากทริปที่แชร์เรียบร้อยแล้ว");
+    } catch (err) {
+      showMessage(`ไม่สามารถออกจากทริปได้: ${err.message}`);
+    }
+  }
+
+  async function deleteSharedTrip(tripId) {
+    if (!state.currentUser || !db) return;
+    if (
+      !window.confirm(
+        "คุณต้องการลบทริปที่แชร์นี้ถาวรหรือไม่? (รายการค่าใช้จ่ายทั้งหมดของทุกคนในทริปนี้จะถูกลบ)"
+      )
+    ) {
+      return;
+    }
+    try {
+      const tripRef = db.collection("sharedTrips").doc(tripId);
+      const expSnap = await tripRef.collection("expenses").get();
+      const batch = db.batch();
+      expSnap.forEach((docSnap) => batch.delete(docSnap.ref));
+      batch.delete(tripRef);
+      await batch.commit();
+
+      if (state.sharedTripId === tripId) {
+        exitSharedTripMode(false);
+      }
+      state.sharedTrips = state.sharedTrips.filter((t) => t.id !== tripId);
+      updateQuickActionCounts();
+      renderCloudTripsList();
+      showMessage("ลบทริปที่แชร์เรียบร้อยแล้ว");
+    } catch (err) {
+      showMessage(`ไม่สามารถลบทริปที่แชร์ได้: ${err.message}`);
+    }
+  }
+
+  function copySharedTripAsLocalTrip() {
+    detachSharedTripListeners();
+    state.sharedTripId = "";
+    state.sharedTripMeta = null;
+    state.tripId = "";
+    dom.sheetShareTrip.classList.add("hidden");
+    recalculateState();
+    showMessage("คัดลอกเป็นทริปส่วนตัว (ออฟไลน์) เรียบร้อยแล้ว");
   }
 
   // ============================================================================
@@ -1192,8 +1966,18 @@
       avatarUrl: resolvedAvatarUrl
     };
 
+    if (isSharedTripActive() && !canCurrentUserEditSharedTrip()) {
+      showMessage("ทริปนี้ถูกปิดรับการแก้ไขชั่วคราว");
+      return false;
+    }
+
     state.members = [...state.members, newMember];
     recalculateState();
+    if (isSharedTripActive()) {
+      syncSharedTripMetaFields({ friendsData: serializeMembers(state.members) }).catch(
+        (err) => showMessage(`ซิงค์รายชื่อสมาชิกไม่สำเร็จ: ${err.message}`)
+      );
+    }
     return true;
   }
 
@@ -1213,8 +1997,17 @@
       showMessage("เพื่อนในสมุดทุกคนอยู่ในทริปแล้ว");
       return;
     }
+    if (isSharedTripActive() && !canCurrentUserEditSharedTrip()) {
+      showMessage("ทริปนี้ถูกปิดรับการแก้ไขชั่วคราว");
+      return;
+    }
     state.members = [...state.members, ...toAdd];
     recalculateState();
+    if (isSharedTripActive()) {
+      syncSharedTripMetaFields({ friendsData: serializeMembers(state.members) }).catch(
+        (err) => showMessage(`ซิงค์รายชื่อสมาชิกไม่สำเร็จ: ${err.message}`)
+      );
+    }
     renderAddMemberBookSection();
     renderFriendBookList();
     showMessage(`เพิ่มเพื่อนจากสมุดเข้าทริป ${toAdd.length} คนเรียบร้อย!`);
@@ -1237,6 +2030,10 @@
       finalAvatarUrl
     );
 
+    if (isSharedTripActive() && !canCurrentUserEditSharedTrip()) {
+      showMessage("ทริปนี้ถูกปิดรับการแก้ไขชั่วคราว");
+      return;
+    }
     state.members = state.members.map((m) =>
       m.id === memberId
         ? {
@@ -1249,19 +2046,70 @@
         : m
     );
     recalculateState();
+    if (isSharedTripActive()) {
+      syncSharedTripMetaFields({ friendsData: serializeMembers(state.members) }).catch(
+        (err) => showMessage(`ซิงค์รายชื่อสมาชิกไม่สำเร็จ: ${err.message}`)
+      );
+    }
     showMessage(`บันทึกข้อมูลของ "${trimmed}" เรียบร้อยแล้ว`);
   }
 
   function removeMemberFromTrip(memberId) {
+    if (isSharedTripActive() && !isCurrentUserTripOwner()) {
+      showMessage("เฉพาะเจ้าของทริปเท่านั้นที่ลบสมาชิกออกจากทริปที่แชร์ได้");
+      return;
+    }
     state.members = state.members.filter((m) => m.id !== memberId);
-    state.expenses = state.expenses
-      .filter((e) => e.payerId !== memberId)
-      .map((e) => ({
-        ...e,
-        participantIds: (e.participantIds || []).filter((id) => id !== memberId)
-      }))
-      .filter((e) => e.participantIds.length > 0);
+    const affectedExpenses = [];
+    const deletedExpenseIds = [];
+    const updatedExpenses = [];
+
+    state.expenses.forEach((e) => {
+      if (e.payerId === memberId) {
+        deletedExpenseIds.push(e.id);
+        return;
+      }
+      const nextParticipants = (e.participantIds || []).filter((id) => id !== memberId);
+      if (nextParticipants.length === 0) {
+        deletedExpenseIds.push(e.id);
+        return;
+      }
+      if (nextParticipants.length !== (e.participantIds || []).length) {
+        const nextExp = { ...e, participantIds: nextParticipants };
+        affectedExpenses.push(nextExp);
+        updatedExpenses.push(nextExp);
+      } else {
+        updatedExpenses.push(e);
+      }
+    });
+
+    state.expenses = updatedExpenses;
     recalculateState();
+
+    if (isSharedTripActive() && db && state.currentUser) {
+      const tripRef = db.collection("sharedTrips").doc(state.sharedTripId);
+      const batch = db.batch();
+      batch.update(tripRef, {
+        friendsData: serializeMembers(state.members),
+        totalAmount: state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0),
+        expensesCount: state.expenses.length,
+        updatedAtMs: Date.now(),
+        updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      });
+      deletedExpenseIds.forEach((id) => {
+        batch.delete(tripRef.collection("expenses").doc(id));
+      });
+      affectedExpenses.forEach((exp) => {
+        batch.update(tripRef.collection("expenses").doc(exp.id), {
+          participantIds: exp.participantIds,
+          updatedAtMs: Date.now(),
+          updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+        });
+      });
+      batch.commit().catch((err) => {
+        showMessage(`ซิงค์การลบสมาชิกไม่สำเร็จ: ${err.message}`);
+      });
+    }
   }
 
   // ============================================================================
@@ -1270,11 +2118,152 @@
 
   function renderAll() {
     renderHeroSection();
+    renderSharedTripBanner();
     renderMembersSection();
     renderExpensesSection();
     renderBalancesSection();
     renderSettlementsSection();
     updateQuickActionCounts();
+  }
+
+  function renderSharedTripBanner() {
+    if (!dom.sharedTripBanner) return;
+    const active = isSharedTripActive();
+    dom.sharedTripBanner.classList.toggle("hidden", !active);
+    if (!active) return;
+
+    const meta = state.sharedTripMeta;
+    const isOwner = isCurrentUserTripOwner();
+    const isLocked = !meta.shareEnabled;
+    const collabs = Object.values(meta.collaborators || {});
+    const count = Math.max(collabs.length, (meta.allowedUids || []).length, 1);
+
+    dom.sharedTripBanner.classList.toggle("is-locked", isLocked);
+    dom.sharedBannerTitle.textContent = isLocked ? "ปิดรับการแก้ไขชั่วคราว" : "ซิงค์สดร่วมกัน";
+    dom.sharedBannerRole.textContent = isOwner ? "เจ้าของ" : "ผู้ร่วมกรอก";
+    dom.sharedBannerRole.classList.toggle("role-editor", !isOwner);
+    dom.sharedBannerSub.textContent = isLocked
+      ? `เฉพาะเจ้าของทริปแก้ไขได้ · ${count} คนมีสิทธิ์`
+      : `อัปเดตเรียลไทม์ · ${count} คนมีสิทธิ์`;
+
+    dom.sharedBannerAvatars.innerHTML = "";
+    collabs.slice(0, 4).forEach((c) => {
+      const av = document.createElement("div");
+      av.className = "avatar-circle avatar-xs";
+      av.title = c.name || c.email || "";
+      applyAvatarStyle(av, c.name || c.email || "?", c.avatarUrl || "");
+      dom.sharedBannerAvatars.appendChild(av);
+    });
+  }
+
+  function openShareTripSheet() {
+    renderShareTripSheet();
+    dom.sheetShareTrip.classList.remove("hidden");
+  }
+
+  function renderShareTripSheet() {
+    const signedIn = Boolean(state.currentUser);
+    const active = isSharedTripActive();
+
+    dom.shareStateSignIn.classList.toggle("hidden", signedIn);
+    dom.shareStateSetup.classList.toggle("hidden", !signedIn || active);
+    dom.shareStateActive.classList.toggle("hidden", !signedIn || !active);
+
+    if (!signedIn) {
+      dom.shareTripSheetSubtitle.textContent =
+        "เข้าสู่ระบบด้วย Google เพื่อสร้างลิงก์แชร์และบันทึกชื่อผู้กรอกแต่ละรายการ";
+      return;
+    }
+
+    if (!active) {
+      dom.shareTripSheetSubtitle.textContent =
+        "สร้างลิงก์เชิญให้เพื่อนล็อกอินและช่วยบันทึกค่าใช้จ่ายแบบเรียลไทม์ พร้อมระบุชื่อผู้บันทึก";
+      return;
+    }
+
+    const meta = state.sharedTripMeta;
+    const isOwner = isCurrentUserTripOwner();
+    dom.shareTripSheetSubtitle.textContent = isOwner
+      ? "คุณเป็นเจ้าของทริป สามารถจัดการลิงก์เชิญและสิทธิ์เพื่อนได้ที่นี่"
+      : `ทริปแชร์ของ ${meta.ownerName || "เจ้าของทริป"} · รายการที่คุณกรอกจะระบุชื่อคุณไว้`;
+
+    dom.toggleShareEnabled.checked = Boolean(meta.shareEnabled);
+    dom.toggleShareEnabled.disabled = !isOwner;
+    dom.shareToggleTitle.textContent = meta.shareEnabled
+      ? "เปิดให้เพื่อนช่วยกรอก"
+      : "ปิดรับการแก้ไขชั่วคราว";
+    dom.shareToggleSub.textContent = meta.shareEnabled
+      ? "เพื่อนที่มีลิงก์สามารถเข้าร่วมและเพิ่มรายการได้"
+      : isOwner
+      ? "เพื่อนยังดูได้แต่ไม่สามารถเข้าร่วมหรือแก้ไขเพิ่มได้"
+      : "เจ้าของทริปปิดรับการแก้ไขชั่วคราว";
+
+    const inviteUrl = meta.inviteToken
+      ? buildShareInviteUrl(state.sharedTripId, meta.inviteToken)
+      : "";
+    dom.shareInviteLinkSection.classList.toggle("hidden", !isOwner);
+    dom.shareInviteLinkInput.value = inviteUrl;
+    dom.btnRegenerateShareLink.classList.toggle("hidden", !isOwner);
+
+    const collabs = Object.values(meta.collaborators || {}).sort((a, b) => {
+      if (a.role === "owner" && b.role !== "owner") return -1;
+      if (b.role === "owner" && a.role !== "owner") return 1;
+      return (a.joinedAtMs || 0) - (b.joinedAtMs || 0);
+    });
+    dom.shareCollaboratorsLabel.textContent = `ผู้มีสิทธิ์ในทริป (${collabs.length})`;
+    dom.shareCollaboratorsList.innerHTML = "";
+
+    collabs.forEach((c) => {
+      const row = document.createElement("div");
+      row.className = "collaborator-row";
+
+      const av = document.createElement("div");
+      av.className = "avatar-circle avatar-sm";
+      applyAvatarStyle(av, c.name || c.email || "?", c.avatarUrl || "");
+
+      const main = document.createElement("div");
+      main.className = "row-main";
+
+      const title = document.createElement("div");
+      title.className = "row-title";
+      const nameSpan = document.createElement("span");
+      const isMe = c.uid === state.currentUser?.uid;
+      nameSpan.textContent = isMe ? `${c.name || "คุณ"} (คุณ)` : c.name || "เพื่อน";
+
+      const roleBadge = document.createElement("span");
+      const cIsOwner = c.role === "owner" || c.uid === meta.ownerUid;
+      roleBadge.className = `shared-role-badge ${cIsOwner ? "" : "role-editor"}`;
+      roleBadge.textContent = cIsOwner ? "เจ้าของ" : "ร่วมกรอก";
+
+      title.appendChild(nameSpan);
+      title.appendChild(roleBadge);
+
+      const sub = document.createElement("div");
+      sub.className = "row-sub";
+      sub.textContent = c.email || "";
+
+      main.appendChild(title);
+      if (c.email) main.appendChild(sub);
+
+      row.appendChild(av);
+      row.appendChild(main);
+
+      if (isOwner && !cIsOwner) {
+        const kickBtn = document.createElement("button");
+        kickBtn.type = "button";
+        kickBtn.className = "icon-btn-sm icon-btn-delete";
+        kickBtn.title = "ถอนสิทธิ์";
+        kickBtn.innerHTML = `<span class="material-symbols-rounded">person_remove</span>`;
+        kickBtn.addEventListener("click", () =>
+          removeCollaboratorFromSharedTrip(c.uid, c.name || c.email || "เพื่อน")
+        );
+        row.appendChild(kickBtn);
+      }
+
+      dom.shareCollaboratorsList.appendChild(row);
+    });
+
+    dom.btnLeaveSharedTrip.classList.toggle("hidden", isOwner);
   }
 
   function renderHeroSection() {
@@ -1302,7 +2291,8 @@
       dom.pillAvgPerPerson.classList.add("hidden");
     }
 
-    dom.fabAddExpense.classList.toggle("hidden", state.members.length === 0);
+    const canEditTrip = canCurrentUserEditSharedTrip();
+    dom.fabAddExpense.classList.toggle("hidden", state.members.length === 0 || !canEditTrip);
   }
 
   function renderProfileHeader() {
@@ -1410,20 +2400,23 @@
   function renderExpensesSection() {
     const hasMembers = state.members.length > 0;
     const hasExpenses = state.expenses.length > 0;
+    const canEditTrip = canCurrentUserEditSharedTrip();
 
     dom.expensesSubtitle.textContent = hasExpenses
       ? `${state.expenses.length} รายการ`
       : "จดบิลและสลิปของทริป";
-    dom.btnSectionAddExpense.classList.toggle("hidden", !hasMembers);
+    dom.btnSectionAddExpense.classList.toggle("hidden", !hasMembers || !canEditTrip);
 
     dom.expensesEmptyState.classList.toggle("hidden", hasExpenses);
     dom.expensesList.classList.toggle("hidden", !hasExpenses);
 
     if (!hasExpenses) {
-      dom.expensesEmptyMsg.textContent = hasMembers
+      dom.expensesEmptyMsg.textContent = !canEditTrip
+        ? "ทริปนี้ปิดรับการแก้ไขชั่วคราว"
+        : hasMembers
         ? 'กด "+ เพิ่มรายการ" เพื่อเริ่มจดบิลและหารค่าใช้จ่าย'
         : "เพิ่มสมาชิกในทริปด้านบนก่อน แล้วจึงบันทึกรายการ";
-      dom.btnFirstExpense.classList.toggle("hidden", !hasMembers);
+      dom.btnFirstExpense.classList.toggle("hidden", !hasMembers || !canEditTrip);
       return;
     }
 
@@ -1470,6 +2463,25 @@
       main.appendChild(metaEl);
       main.appendChild(partEl);
 
+      if (expense.createdByName) {
+        const recBadge = document.createElement("div");
+        recBadge.className = "expense-recorder-badge";
+        const recAv = document.createElement("div");
+        recAv.className = "avatar-circle recorder-avatar";
+        applyAvatarStyle(recAv, expense.createdByName, expense.createdByAvatar || "");
+        const recText = document.createElement("span");
+        recText.className = "expense-recorder-text";
+        const isMine =
+          Boolean(state.currentUser?.uid) &&
+          expense.createdByUid === state.currentUser.uid;
+        recText.textContent = isMine
+          ? `บันทึกโดย: คุณ (${expense.createdByName})`
+          : `บันทึกโดย: ${expense.createdByName}`;
+        recBadge.appendChild(recAv);
+        recBadge.appendChild(recText);
+        main.appendChild(recBadge);
+      }
+
       row.appendChild(tile);
       row.appendChild(main);
 
@@ -1496,28 +2508,42 @@
       const actions = document.createElement("div");
       actions.className = "expense-actions";
 
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "icon-btn-sm icon-btn-edit";
-      editBtn.title = "แก้ไขรายการ";
-      editBtn.innerHTML = `<span class="material-symbols-rounded">edit</span>`;
-      editBtn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        openExpenseEditorSheet(expense);
-      });
+      const canEditThis = canCurrentUserEditExpense(expense);
+      if (canEditThis) {
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "icon-btn-sm icon-btn-edit";
+        editBtn.title = "แก้ไขรายการ";
+        editBtn.innerHTML = `<span class="material-symbols-rounded">edit</span>`;
+        editBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          openExpenseEditorSheet(expense);
+        });
 
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "icon-btn-sm icon-btn-delete";
-      delBtn.title = "ลบรายการ";
-      delBtn.innerHTML = `<span class="material-symbols-rounded">delete</span>`;
-      delBtn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        removeExpense(expense.id);
-      });
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "icon-btn-sm icon-btn-delete";
+        delBtn.title = "ลบรายการ";
+        delBtn.innerHTML = `<span class="material-symbols-rounded">delete</span>`;
+        delBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          removeExpense(expense.id);
+        });
 
-      actions.appendChild(editBtn);
-      actions.appendChild(delBtn);
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+      } else {
+        const viewBtn = document.createElement("button");
+        viewBtn.type = "button";
+        viewBtn.className = "icon-btn-sm icon-btn-view";
+        viewBtn.title = "ดูรายละเอียด (แก้ไขได้เฉพาะผู้บันทึกหรือเจ้าของทริป)";
+        viewBtn.innerHTML = `<span class="material-symbols-rounded">visibility</span>`;
+        viewBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          openExpenseEditorSheet(expense);
+        });
+        actions.appendChild(viewBtn);
+      }
 
       right.appendChild(amtEl);
       right.appendChild(actions);
@@ -1695,6 +2721,10 @@
   }
 
   function openAddMemberSheet() {
+    if (isSharedTripActive() && !canCurrentUserEditSharedTrip()) {
+      showMessage("ทริปนี้ปิดรับการแก้ไขชั่วคราว");
+      return;
+    }
     state.addMemberHeadcount = 1;
     state.addMemberAvatarDataUrl = "";
     dom.addMemberAvatarInput.value = "";
@@ -1781,7 +2811,15 @@
   }
 
   function openEditMemberSheet(member) {
+    if (isSharedTripActive() && !canCurrentUserEditSharedTrip()) {
+      showMessage("ทริปนี้ปิดรับการแก้ไขชั่วคราว");
+      return;
+    }
     state.editingMemberId = member.id;
+    dom.btnRemoveMember.classList.toggle(
+      "hidden",
+      isSharedTripActive() && !isCurrentUserTripOwner()
+    );
     state.editMemberHeadcount = Math.max(1, Number(member.headcount) || 1);
     state.editMemberAvatarDataUrl = member.avatarUrl || "";
     dom.editMemberAvatarInput.value = "";
@@ -1819,17 +2857,70 @@
     }
 
     const isEdit = Boolean(editingExpense);
+    if (!isEdit && !canCurrentUserEditSharedTrip()) {
+      showMessage("ทริปนี้ปิดรับการแก้ไขชั่วคราว");
+      return;
+    }
+
+    const isReadOnly = isEdit && !canCurrentUserEditExpense(editingExpense);
     state.editingExpenseId = isEdit ? editingExpense.id : null;
 
-    dom.expenseSheetTitle.textContent = isEdit
+    dom.expenseSheetTitle.textContent = isReadOnly
+      ? "รายละเอียดรายการค่าใช้จ่าย"
+      : isEdit
       ? "แก้ไขรายการค่าใช้จ่าย"
       : "เพิ่มรายการค่าใช้จ่าย";
-    dom.expenseSheetSubtitle.textContent = isEdit
+    dom.expenseSheetSubtitle.textContent = isReadOnly
+      ? "ดูข้อมูลรายการค่าใช้จ่าย"
+      : isEdit
       ? "แก้ไขชื่อ ยอดเงิน คนจ่าย หรือผู้ร่วมหาร"
       : "เลือกหมวดหมู่ ใส่ยอดเงิน และเลือกคนร่วมหาร";
 
+    // Audit strip (who recorded / updated)
+    if (isEdit && editingExpense.createdByName) {
+      dom.expenseAuditStrip.classList.remove("hidden");
+      applyAvatarStyle(
+        dom.expenseAuditAvatar,
+        editingExpense.createdByName,
+        editingExpense.createdByAvatar || ""
+      );
+      const isMine =
+        Boolean(state.currentUser?.uid) &&
+        editingExpense.createdByUid === state.currentUser.uid;
+      dom.expenseAuditLine.textContent = isMine
+        ? `บันทึกโดย: คุณ (${editingExpense.createdByName})`
+        : `บันทึกโดย: ${editingExpense.createdByName}`;
+      if (
+        editingExpense.updatedByName &&
+        editingExpense.updatedAtMs &&
+        editingExpense.updatedAtMs > (editingExpense.createdAtMs || 0) + 1000
+      ) {
+        dom.expenseAuditSub.textContent = `แก้ไขล่าสุดโดย: ${editingExpense.updatedByName}`;
+        dom.expenseAuditSub.classList.remove("hidden");
+      } else {
+        dom.expenseAuditSub.classList.add("hidden");
+      }
+    } else {
+      dom.expenseAuditStrip.classList.add("hidden");
+    }
+
+    dom.expenseReadOnlyNotice.classList.toggle("hidden", !isReadOnly);
+    if (isReadOnly) {
+      dom.expenseReadOnlyNoticeText.textContent = !canCurrentUserEditSharedTrip()
+        ? "เจ้าของทริปปิดรับการแก้ไขชั่วคราว (ดูได้อย่างเดียว)"
+        : `แก้ไขหรือลบได้เฉพาะผู้บันทึก (${editingExpense.createdByName || "เจ้าของรายการ"}) หรือเจ้าของทริป`;
+    }
+
     dom.expenseTitleInput.value = isEdit ? editingExpense.title : "";
     dom.expenseAmountInput.value = isEdit ? String(editingExpense.amount) : "";
+    dom.expenseTitleInput.disabled = isReadOnly;
+    dom.expenseAmountInput.disabled = isReadOnly;
+    dom.expenseDateInput.disabled = isReadOnly;
+    dom.btnSelectAllParticipants.disabled = isReadOnly;
+    dom.btnClearParticipants.disabled = isReadOnly;
+    dom.btnAttachReceipt.disabled = isReadOnly;
+    dom.btnRemoveReceipt.disabled = isReadOnly;
+    dom.expenseCategoryPresets.classList.toggle("hidden", isReadOnly);
 
     state.expenseFormDateMillis = isEdit ? editingExpense.dateMillis : Date.now();
     dom.expenseDateInput.value = toIsoDateString(state.expenseFormDateMillis);
@@ -1856,8 +2947,8 @@
     state.expenseFormReceiptFile = null;
     dom.expenseReceiptInput.value = "";
 
-    dom.expenseAddActions.classList.toggle("hidden", isEdit);
-    dom.expenseEditActions.classList.toggle("hidden", !isEdit);
+    dom.expenseAddActions.classList.toggle("hidden", isEdit || isReadOnly);
+    dom.expenseEditActions.classList.toggle("hidden", !isEdit || isReadOnly);
 
     renderExpenseEditorPayerChips();
     renderExpenseEditorParticipantChips();
@@ -1868,12 +2959,18 @@
   }
 
   function renderExpenseEditorPayerChips() {
+    const isReadOnly =
+      Boolean(state.editingExpenseId) &&
+      !canCurrentUserEditExpense(
+        state.expenses.find((e) => e.id === state.editingExpenseId)
+      );
     dom.expensePayerChips.innerHTML = "";
     state.members.forEach((member) => {
       const selected = member.id === state.expenseFormPayerId;
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = `filter-chip ${selected ? "selected" : ""}`;
+      chip.disabled = isReadOnly;
 
       const av = document.createElement("div");
       av.className = "avatar-circle avatar-xs";
@@ -1886,6 +2983,7 @@
       chip.appendChild(label);
 
       chip.addEventListener("click", () => {
+        if (isReadOnly) return;
         state.expenseFormPayerId = member.id;
         renderExpenseEditorPayerChips();
         validateExpenseSheetForm();
@@ -1896,6 +2994,11 @@
   }
 
   function renderExpenseEditorParticipantChips() {
+    const isReadOnly =
+      Boolean(state.editingExpenseId) &&
+      !canCurrentUserEditExpense(
+        state.expenses.find((e) => e.id === state.editingExpenseId)
+      );
     dom.expenseParticipantsLabel.textContent = `ใครร่วมหารบ้าง? (${state.expenseFormParticipants.size}/${state.members.length})`;
     dom.expenseParticipantChips.innerHTML = "";
 
@@ -1904,6 +3007,7 @@
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = `filter-chip ${isSelected ? "selected" : ""}`;
+      chip.disabled = isReadOnly;
 
       const av = document.createElement("div");
       av.className = "avatar-circle avatar-xs";
@@ -1923,6 +3027,7 @@
       }
 
       chip.addEventListener("click", () => {
+        if (isReadOnly) return;
         if (state.expenseFormParticipants.has(member.id)) {
           state.expenseFormParticipants.delete(member.id);
         } else {
@@ -1966,9 +3071,24 @@
 
   async function saveExpenseFromSheet() {
     if (!validateExpenseSheetForm()) return;
+    const isEdit = Boolean(state.editingExpenseId);
+    const existingItem = isEdit
+      ? state.expenses.find((item) => item.id === state.editingExpenseId)
+      : null;
+    if (isEdit && existingItem && !canCurrentUserEditExpense(existingItem)) {
+      showMessage("คุณไม่มีสิทธิ์แก้ไขรายการนี้");
+      return;
+    }
+    if (!isEdit && !canCurrentUserEditSharedTrip()) {
+      showMessage("ทริปนี้ปิดรับการแก้ไขชั่วคราว");
+      return;
+    }
+
     const title = dom.expenseTitleInput.value.trim();
     const amount = parseFloat(dom.expenseAmountInput.value);
     const participantIds = Array.from(state.expenseFormParticipants);
+    const me = getCurrentUserMeta();
+    const nowMs = Date.now();
 
     let finalReceiptUrl = state.expenseFormReceiptDataUrl || null;
 
@@ -1983,9 +3103,10 @@
       dom.btnUpdateEditingExpense.disabled = true;
       try {
         const fileName = `receipt_${Date.now()}.jpg`;
-        const fileRef = storage
-          .ref()
-          .child(`receipts/${state.currentUser.uid}/${fileName}`);
+        const storagePath = isSharedTripActive()
+          ? `receipts/sharedTrips/${state.sharedTripId}/${fileName}`
+          : `receipts/${state.currentUser.uid}/${fileName}`;
+        const fileRef = storage.ref().child(storagePath);
         const uploadTask = fileRef
           .putString(state.expenseFormReceiptDataUrl, "data_url")
           .then(() => fileRef.getDownloadURL());
@@ -2000,42 +3121,73 @@
       }
     }
 
-    if (state.editingExpenseId) {
+    let savedExpense = null;
+    if (isEdit && existingItem) {
+      savedExpense = {
+        ...existingItem,
+        title,
+        amount,
+        dateMillis: state.expenseFormDateMillis,
+        payerId: state.expenseFormPayerId,
+        participantIds,
+        receiptImageBase64: finalReceiptUrl,
+        updatedByUid: me.uid || existingItem.updatedByUid || "",
+        updatedByName: me.name || existingItem.updatedByName || "",
+        updatedByAvatar: me.avatarUrl || existingItem.updatedByAvatar || "",
+        updatedAtMs: nowMs
+      };
       state.expenses = state.expenses.map((item) =>
-        item.id === state.editingExpenseId
-          ? {
-              ...item,
-              title,
-              amount,
-              dateMillis: state.expenseFormDateMillis,
-              payerId: state.expenseFormPayerId,
-              participantIds,
-              receiptImageBase64: finalReceiptUrl
-            }
-          : item
+        item.id === state.editingExpenseId ? savedExpense : item
       );
       showMessage(`แก้ไขรายการ "${title}" เรียบร้อยแล้ว!`);
     } else {
-      const newExpense = {
+      savedExpense = {
         id: generateId("exp_"),
         title,
         amount,
         dateMillis: state.expenseFormDateMillis,
         payerId: state.expenseFormPayerId,
         participantIds,
-        receiptImageBase64: finalReceiptUrl
+        receiptImageBase64: finalReceiptUrl,
+        createdByUid: me.uid || "",
+        createdByName: me.name || "",
+        createdByEmail: me.email || "",
+        createdByAvatar: me.avatarUrl || "",
+        createdAtMs: nowMs,
+        updatedByUid: "",
+        updatedByName: "",
+        updatedByAvatar: "",
+        updatedAtMs: nowMs
       };
-      state.expenses = [...state.expenses, newExpense];
+      state.expenses = [...state.expenses, savedExpense];
       showMessage(`เพิ่มรายการ "${title}" เรียบร้อย!`);
     }
 
     dom.sheetExpenseEditor.classList.add("hidden");
     recalculateState();
+
+    if (isSharedTripActive() && savedExpense) {
+      try {
+        await saveSharedExpenseToCloud(savedExpense, !isEdit);
+      } catch (err) {
+        showMessage(`ซิงค์รายการขึ้น Cloud ไม่สำเร็จ: ${err.message}`);
+      }
+    }
   }
 
   function removeExpense(expenseId) {
+    const target = state.expenses.find((e) => e.id === expenseId);
+    if (target && !canCurrentUserEditExpense(target)) {
+      showMessage("ลบได้เฉพาะผู้บันทึกรายการนี้หรือเจ้าของทริป");
+      return;
+    }
     state.expenses = state.expenses.filter((e) => e.id !== expenseId);
     recalculateState();
+    if (isSharedTripActive()) {
+      deleteSharedExpenseFromCloud(expenseId).catch((err) => {
+        showMessage(`ลบรายการบน Cloud ไม่สำเร็จ: ${err.message}`);
+      });
+    }
   }
 
   // --- Friend Book Sheet ---
@@ -2217,18 +3369,22 @@
 
   function renderCloudTripsList() {
     dom.cloudTripsLoading.classList.add("hidden");
-    const isEmpty = state.cloudTrips.length === 0;
+    const combined = [...state.sharedTrips, ...state.cloudTrips];
+    const isEmpty = combined.length === 0;
     dom.cloudTripsEmpty.classList.toggle("hidden", !isEmpty);
     dom.cloudTripsList.classList.toggle("hidden", isEmpty);
 
     if (isEmpty) return;
 
     dom.cloudTripsList.innerHTML = "";
-    state.cloudTrips.forEach((trip) => {
+    combined.forEach((trip) => {
+      const isShared = Boolean(trip.isShared);
+      const isOwner = isShared && trip.ownerUid === state.currentUser?.uid;
       const total =
         typeof trip.totalAmount === "number"
           ? trip.totalAmount
           : trip.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const expCount = isShared ? trip.expensesCount || 0 : trip.expenses.length;
 
       const row = document.createElement("div");
       row.className = "cloud-trip-row";
@@ -2237,8 +3393,10 @@
       tile.className = "emoji-tile";
       tile.style.width = "42px";
       tile.style.height = "42px";
-      tile.style.backgroundColor = "rgba(79, 70, 229, 0.15)";
-      tile.textContent = "🏕️";
+      tile.style.backgroundColor = isShared
+        ? "rgba(20, 184, 166, 0.16)"
+        : "rgba(79, 70, 229, 0.15)";
+      tile.textContent = isShared ? "🤝" : "🏕️";
 
       const main = document.createElement("div");
       main.className = "row-main";
@@ -2250,34 +3408,89 @@
       const sub = document.createElement("div");
       sub.className = "row-sub";
       const datePart = trip.date ? `${trip.date} · ` : "";
-      sub.textContent = `${datePart}${trip.members.length} คน · ${trip.expenses.length} รายการ · ฿${formatAmount(total)}`;
+      sub.textContent = `${datePart}${trip.members.length} คน · ${expCount} รายการ · ฿${formatAmount(total)}`;
 
       main.appendChild(title);
       main.appendChild(sub);
 
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "icon-btn-sm icon-btn-delete";
-      delBtn.title = "ลบทริป";
-      delBtn.innerHTML = `<span class="material-symbols-rounded">delete</span>`;
-      delBtn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        deleteCloudTrip(trip.id);
-      });
+      if (isShared) {
+        const tags = document.createElement("div");
+        tags.className = "cloud-trip-badges";
+
+        const roleTag = document.createElement("span");
+        roleTag.className = `cloud-tag ${isOwner ? "tag-owner" : ""}`;
+        const collabCount = Math.max(
+          Object.keys(trip.collaborators || {}).length,
+          (trip.allowedUids || []).length,
+          1
+        );
+        roleTag.textContent = isOwner
+          ? `แชร์ · เจ้าของ (${collabCount})`
+          : `แชร์ · ร่วมกรอก (${collabCount})`;
+        tags.appendChild(roleTag);
+
+        if (!trip.shareEnabled) {
+          const lockTag = document.createElement("span");
+          lockTag.className = "cloud-tag tag-locked";
+          lockTag.textContent = "ปิดรับแก้ไข";
+          tags.appendChild(lockTag);
+        }
+        main.appendChild(tags);
+      }
 
       row.appendChild(tile);
       row.appendChild(main);
-      row.appendChild(delBtn);
+
+      if (!isShared || isOwner) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "icon-btn-sm icon-btn-delete";
+        delBtn.title = "ลบทริป";
+        delBtn.innerHTML = `<span class="material-symbols-rounded">delete</span>`;
+        delBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          if (isShared) {
+            deleteSharedTrip(trip.id);
+          } else {
+            deleteCloudTrip(trip.id);
+          }
+        });
+        row.appendChild(delBtn);
+      }
 
       row.addEventListener("click", () => {
-        state.tripId = trip.id;
-        state.tripName = trip.tripName;
-        state.members = trip.members;
-        state.expenses = trip.expenses;
-        dom.tripNameInput.value = state.tripName;
         dom.sheetCloudTrips.classList.add("hidden");
-        recalculateState();
-        showMessage(`📥 โหลดข้อมูล "${trip.tripName}" เพื่อแก้ไขเรียบร้อย`);
+        if (isShared) {
+          state.tripId = "";
+          state.sharedTripId = trip.id;
+          state.sharedTripMeta = {
+            ownerUid: trip.ownerUid,
+            ownerName: trip.ownerName,
+            ownerEmail: trip.ownerEmail,
+            ownerAvatar: trip.ownerAvatar,
+            inviteToken: trip.inviteToken,
+            shareEnabled: trip.shareEnabled,
+            allowedUids: trip.allowedUids,
+            collaborators: trip.collaborators
+          };
+          state.tripName = trip.tripName;
+          state.members = trip.members;
+          dom.tripNameInput.value = state.tripName;
+          recalculateState();
+          attachSharedTripListeners(trip.id);
+          showMessage(`🤝 เปิดทริปแชร์ "${trip.tripName}" แบบเรียลไทม์แล้ว`);
+        } else {
+          detachSharedTripListeners();
+          state.sharedTripId = "";
+          state.sharedTripMeta = null;
+          state.tripId = trip.id;
+          state.tripName = trip.tripName;
+          state.members = trip.members;
+          state.expenses = trip.expenses;
+          dom.tripNameInput.value = state.tripName;
+          recalculateState();
+          showMessage(`📥 โหลดข้อมูล "${trip.tripName}" เพื่อแก้ไขเรียบร้อย`);
+        }
       });
 
       dom.cloudTripsList.appendChild(row);
@@ -2395,7 +3608,7 @@
     });
 
     // Google Sign-In / Sign-Out
-    dom.btnSignIn.addEventListener("click", async () => {
+    const triggerGoogleSignIn = async () => {
       if (!auth || !window.firebase) {
         showMessage("ระบบ Cloud กำลังเตรียมความพร้อม กรุณาลองอีกครั้ง");
         return;
@@ -2419,7 +3632,85 @@
           showMessage(`เข้าสู่ระบบไม่สำเร็จ: ${err.message}`);
         }
       }
-    });
+    };
+
+    dom.btnSignIn.addEventListener("click", triggerGoogleSignIn);
+    if (dom.btnShareSheetSignIn) {
+      dom.btnShareSheetSignIn.addEventListener("click", triggerGoogleSignIn);
+    }
+
+    // Shared Trip Entry Points & Controls
+    if (dom.btnHeroShareTrip) {
+      dom.btnHeroShareTrip.addEventListener("click", openShareTripSheet);
+    }
+    if (dom.btnOpenShareTripSheet) {
+      dom.btnOpenShareTripSheet.addEventListener("click", openShareTripSheet);
+    }
+    if (dom.btnBannerManageShare) {
+      dom.btnBannerManageShare.addEventListener("click", openShareTripSheet);
+    }
+    if (dom.btnCreateSharedTrip) {
+      dom.btnCreateSharedTrip.addEventListener("click", createSharedTripFromCurrent);
+    }
+    if (dom.toggleShareEnabled) {
+      dom.toggleShareEnabled.addEventListener("change", () => {
+        toggleSharedTripEnabled(dom.toggleShareEnabled.checked);
+      });
+    }
+    if (dom.btnCopyShareLink) {
+      dom.btnCopyShareLink.addEventListener("click", () => {
+        const link = dom.shareInviteLinkInput.value;
+        if (!link) return;
+        copyTextToClipboard(link, "คัดลอกลิงก์เชิญแล้ว ส่งให้เพื่อนได้เลย!");
+      });
+    }
+    if (dom.btnNativeShareLink) {
+      dom.btnNativeShareLink.addEventListener("click", async () => {
+        const link = dom.shareInviteLinkInput.value;
+        if (!link) return;
+        const shareText = `ชวนช่วยกรอกค่าใช้จ่ายทริป "${state.tripName}" 🏕️`;
+        if (navigator.share) {
+          try {
+            await navigator.share({
+              title: state.tripName,
+              text: shareText,
+              url: link
+            });
+            return;
+          } catch (err) {
+            if (err.name === "AbortError") return;
+          }
+        }
+        copyTextToClipboard(`${shareText}\n${link}`, "คัดลอกลิงก์เชิญแล้ว ส่งเข้าแชทได้เลย!");
+      });
+    }
+    if (dom.btnRegenerateShareLink) {
+      dom.btnRegenerateShareLink.addEventListener("click", regenerateSharedTripToken);
+    }
+    if (dom.btnLeaveSharedTrip) {
+      dom.btnLeaveSharedTrip.addEventListener("click", leaveCurrentSharedTrip);
+    }
+    if (dom.btnSaveSharedAsLocalCopy) {
+      dom.btnSaveSharedAsLocalCopy.addEventListener("click", copySharedTripAsLocalTrip);
+    }
+
+    // Join Shared Trip Dialog
+    if (dom.btnCancelJoinTrip) {
+      dom.btnCancelJoinTrip.addEventListener("click", () => {
+        dom.dialogJoinSharedTrip.classList.add("hidden");
+        clearJoinParamsFromUrl();
+        state.pendingJoin = null;
+      });
+    }
+    if (dom.btnConfirmJoinTrip) {
+      dom.btnConfirmJoinTrip.addEventListener("click", () => {
+        if (state.currentUser) {
+          processPendingJoinSharedTrip();
+        } else {
+          triggerGoogleSignIn();
+        }
+      });
+    }
 
     dom.btnProfileAvatar.addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -2434,9 +3725,13 @@
       if (!auth) return;
       try {
         await auth.signOut();
+        detachSharedTripListeners();
         state.currentUser = null;
         state.cloudTrips = [];
+        state.sharedTrips = [];
+        state.sharedTripMeta = null;
         renderProfileHeader();
+        renderSharedTripBanner();
         updateQuickActionCounts();
         showMessage("ออกจากระบบเรียบร้อยแล้ว");
       } catch (err) {
@@ -2445,15 +3740,29 @@
     });
 
     // Trip Name & Today Button
+    const scheduleSharedTripNameSync = () => {
+      if (!isSharedTripActive() || !canCurrentUserEditSharedTrip()) return;
+      if (sharedTripNameSyncTimer) clearTimeout(sharedTripNameSyncTimer);
+      sharedTripNameSyncTimer = setTimeout(() => {
+        syncSharedTripMetaFields({
+          tripName: (state.tripName || "").trim() || defaultTripName()
+        }).catch((err) => {
+          console.warn("Sync trip name error:", err);
+        });
+      }, 650);
+    };
+
     dom.tripNameInput.addEventListener("input", () => {
       state.tripName = dom.tripNameInput.value;
       saveActiveDraft();
+      scheduleSharedTripNameSync();
     });
 
     dom.btnSetToday.addEventListener("click", () => {
       state.tripName = defaultTripName();
       dom.tripNameInput.value = state.tripName;
       saveActiveDraft();
+      scheduleSharedTripNameSync();
     });
 
     // Quick Actions
@@ -2469,7 +3778,10 @@
       dom.dialogNewTripConfirm.classList.add("hidden");
     });
     dom.btnConfirmNewTrip.addEventListener("click", () => {
+      detachSharedTripListeners();
       state.tripId = "";
+      state.sharedTripId = "";
+      state.sharedTripMeta = null;
       state.tripName = defaultTripName();
       state.members = [];
       state.expenses = [];
@@ -2865,6 +4177,9 @@
     setupEvents();
     recalculateState();
     renderProfileHeader();
+    if (state.pendingJoin) {
+      showJoinSharedTripDialog("signin");
+    }
     initFirebase();
   }
 
