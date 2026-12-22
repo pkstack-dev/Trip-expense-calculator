@@ -387,7 +387,9 @@
               .filter(Boolean)
               .join(", ");
       const rawDateMs = exp.dateMillis || exp.createdAtMs;
-      const dateText = rawDateMs ? helpers.formatThaiDate(rawDateMs) : "";
+      const dateText = rawDateMs
+        ? String(helpers.formatThaiDate(rawDateMs) || "").replace(/\s\d{2}(\d{2})$/, " $1")
+        : "";
       const splitBadge =
         exp.splitMode === "exact"
           ? " · ระบุยอด"
