@@ -350,7 +350,11 @@
               .map((id) => memberMap.get(id)?.name)
               .filter(Boolean)
               .join(", ");
-      const subText = `${payerName} จ่าย · หาร ${partLabel}`;
+      const rawDateMs = exp.dateMillis || exp.createdAtMs;
+      const dateText = rawDateMs ? helpers.formatThaiDate(rawDateMs) : "";
+      const subText = dateText
+        ? `${dateText} · ${payerName} จ่าย · หาร ${partLabel}`
+        : `${payerName} จ่าย · หาร ${partLabel}`;
       const rowH = Math.max(tLayout.height + 6 + 32, 68) + 20;
       return {
         titleLayout: tLayout,
