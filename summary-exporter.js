@@ -409,7 +409,7 @@
         recorderText,
         amountText: amtText,
         payerMember,
-        dotColor: helpers.categoryStyleFor(exp.title).color,
+        dotColor: helpers.categoryStyleFor(exp.title, exp.category).color,
         height: rowH
       };
     });

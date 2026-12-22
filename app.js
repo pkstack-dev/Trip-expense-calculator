@@ -196,7 +196,8 @@
       splitMode:
         e.splitMode === "exact" || e.splitMode === "shares" ? e.splitMode : "headcount",
       splitValues:
-        e.splitValues && typeof e.splitValues === "object" ? { ...e.splitValues } : {}
+        e.splitValues && typeof e.splitValues === "object" ? { ...e.splitValues } : {},
+      category: typeof e.category === "string" ? e.category : ""
     };
   }
 
@@ -278,14 +279,17 @@
   // ============================================================================
 
   const DEFAULT_EXPENSE_CATEGORIES = [
-    { emoji: "🍲", label: "ค่าอาหาร" },
-    { emoji: "🍻", label: "ค่าเครื่องดื่ม/เบียร์" },
-    { emoji: "🚗", label: "ค่าน้ำมัน/ค่ารถ" },
-    { emoji: "🏨", label: "ค่าที่พัก/โรงแรม" },
-    { emoji: "☕", label: "ค่าคาเฟ่/ของว่าง" },
-    { emoji: "🎫", label: "ค่าบัตร/ค่าเข้าชม" },
-    { emoji: "🛒", label: "ของใช้ส่วนกลาง" }
+    { key: "food", emoji: "🍲", label: "อาหาร", color: "#F97316", placeholder: "เช่น ค่าอาหาร, กับแกล้ม, หมูกระทะ" },
+    { key: "drink", emoji: "🍻", label: "เครื่องดื่ม", color: "#F59E0B", placeholder: "เช่น เบียร์, น้ำแข็ง, โซดา" },
+    { key: "transport", emoji: "🚗", label: "เดินทาง/น้ำมัน", color: "#0EA5E9", placeholder: "เช่น ค่าน้ำมัน, ทางด่วน, ที่จอดรถ" },
+    { key: "lodging", emoji: "🏨", label: "ที่พัก", color: "#7C3AED", placeholder: "เช่น ค่าลานกางเต็นท์, โรงแรม, รีสอร์ท" },
+    { key: "cafe", emoji: "☕", label: "คาเฟ่/ของว่าง", color: "#B45309", placeholder: "เช่น กาแฟ, ชานม, ขนม" },
+    { key: "ticket", emoji: "🎫", label: "บัตร/กิจกรรม", color: "#F43F5E", placeholder: "เช่น ค่าเข้าอุทยาน, ดำน้ำ, ทัวร์" },
+    { key: "supplies", emoji: "🛒", label: "ของใช้ส่วนกลาง", color: "#14B8A6", placeholder: "เช่น ถ่าน, ทิชชู่, ถุงขยะ" },
+    { key: "other", emoji: "🧾", label: "อื่นๆ", color: "#4F46E5", placeholder: "เช่น ค่าใช้จ่ายเบ็ดเตล็ด" }
   ];
+
+  const CATEGORY_BY_KEY = new Map(DEFAULT_EXPENSE_CATEGORIES.map((c) => [c.key, c]));
 
   const AVATAR_PALETTE = [
     "#6366F1", "#8B5CF6", "#14B8A6", "#F59E0B",
@@ -354,31 +358,76 @@
     return stripped || title;
   }
 
-  function categoryStyleFor(title = "") {
+  function detectCategoryKey(title = "") {
     const t = String(title).toLowerCase();
     const has = (...words) => words.some((w) => t.includes(w));
-    if (has("น้ำมัน", "ค่ารถ", "เดินทาง", "ทางด่วน", "แท็กซี่", "taxi", "grab", "รถ", "เรือ", "bts", "mrt")) {
-      return { emoji: "🚗", color: BRAND_COLORS.Sky, label: "เดินทาง/น้ำมัน" };
+    if (has(
+      "เต็นท์", "เต้นท์", "กางเต็นท์", "กางเต้นท์", "ลานกาง", "แคมป์", "camp",
+      "glamping", "ที่พัก", "โรงแรม", "รีสอร์ท", "รีสอร์ต", "บ้านพัก", "ห้องพัก",
+      "ค่าห้อง", "โฮมสเตย์", "homestay", "บังกะโล", "วิลล่า", "villa", "ค้างคืน",
+      "hotel", "resort", "airbnb", "check-in"
+    )) {
+      return "lodging";
     }
-    if (has("ที่พัก", "โรงแรม", "รีสอร์ท", "บ้านพัก", "hotel", "airbnb")) {
-      return { emoji: "🏨", color: BRAND_COLORS.Violet, label: "ที่พัก" };
+    if (has(
+      "น้ำมัน", "ค่ารถ", "เดินทาง", "ทางด่วน", "ค่าผ่านทาง", "ที่จอดรถ", "ค่าจอด",
+      "เช่ารถ", "แก๊ส", "ngv", "lpg", "ชาร์จไฟ", "ev", "แท็กซี่", "ค่าวิน", "วิน",
+      "สองแถว", "ตุ๊กตุ๊ก", "รถตู้", "เครื่องบิน", "ไฟลต์", "flight", "รถไฟ",
+      "taxi", "grab", "bolt", "indrive", "toll", "parking", "ferry", "เฟอร์รี่",
+      "รถ", "เรือ", "bts", "mrt"
+    )) {
+      return "transport";
     }
-    if (has("กาแฟ", "คาเฟ่", "ขนม", "ของว่าง", "cafe", "coffee")) {
-      return { emoji: "☕", color: BRAND_COLORS.Coffee, label: "คาเฟ่/ของว่าง" };
+    if (has(
+      "เครื่องดื่ม", "เบียร์", "เหล้า", "น้ำแข็ง", "โซดา", "มิกซ์", "มิกเซอร์",
+      "ไวน์", "wine", "วิสกี้", "วอดก้า", "ค็อกเทล", "cocktail", "เหล้าปั่น",
+      "น้ำอัดลม", "โค้ก", "เป๊ปซี่", "น้ำเปล่า", "น้ำดื่ม", "โซจู", "soju",
+      "สาเก", "เหล้าขาว", "beer", "drink", "บาร์"
+    )) {
+      return "drink";
     }
-    if (has("เครื่องดื่ม", "เบียร์", "เหล้า", "beer", "บาร์")) {
-      return { emoji: "🍻", color: BRAND_COLORS.Amber, label: "เครื่องดื่ม" };
+    if (has(
+      "กับแกล้ม", "กับข้าว", "อาหาร", "ของกิน", "มื้อ", "ข้าว", "กุ้ง", "ปิ้ง",
+      "ย่าง", "ทอด", "ต้ม", "ผัด", "ชาบู", "บุฟ", "หมูกระทะ", "ซีฟู้ด", "ก๋วยเตี๋ยว",
+      "ส้มตำ", "ลาบ", "หมู", "ไก่", "เนื้อ", "ปลา", "ทะเล", "ถั่ว", "ตลาด",
+      "bbq", "บาร์บีคิว", "สเต็ก", "พิซซ่า", "เบอร์เกอร์", "ปิกนิก", "หม้อไฟ",
+      "สุกี้", "มาม่า"
+    )) {
+      return "food";
     }
-    if (has("ตั๋ว", "บัตร", "เข้าชม", "กิจกรรม", "ticket")) {
-      return { emoji: "🎫", color: BRAND_COLORS.Rose, label: "บัตร/กิจกรรม" };
+    if (has(
+      "กาแฟ", "คาเฟ่", "ขนม", "ของว่าง", "ของหวาน", "ชา", "ชานม", "มัทฉะ",
+      "matcha", "โกโก้", "เค้ก", "เบเกอรี่", "bakery", "ไอติม", "ไอศกรีม",
+      "โรตี", "บิงซู", "น้ำปั่น", "cafe", "coffee", "tea", "dessert", "snack"
+    )) {
+      return "cafe";
     }
-    if (has("ของใช้", "ส่วนกลาง", "ซื้อของ", "มาร์ท", "7-11", "เซเว่น")) {
-      return { emoji: "🛒", color: BRAND_COLORS.Teal, label: "ของใช้ส่วนกลาง" };
+    if (has(
+      "ตั๋ว", "บัตร", "ค่าเข้า", "เข้าชม", "อุทยาน", "กิจกรรม", "ดำน้ำ",
+      "ล่องแก่ง", "ทัวร์", "tour", "คายัค", "ไกด์", "นวด", "สปา", "spa",
+      "ค่าบริการ", "ticket", "park", "national park"
+    )) {
+      return "ticket";
     }
-    if (has("อาหาร", "ข้าว", "กุ้ง", "ปิ้ง", "ชาบู", "บุฟ", "หมูกระทะ", "ซีฟู้ด", "ก๋วยเตี๋ยว")) {
-      return { emoji: "🍲", color: BRAND_COLORS.Orange, label: "อาหาร" };
+    if (has(
+      "ของใช้", "ส่วนกลาง", "ซื้อของ", "มาร์ท", "7-11", "เซเว่น", "ถ่าน", "เตา",
+      "ทิชชู่", "กระดาษ", "ถุงขยะ", "จาน", "ช้อน", "แก้ว", "น้ำยาล้าง", "ยา",
+      "อุปกรณ์", "แม็คโคร", "makro", "โลตัส", "lotus", "บิ๊กซี", "big c",
+      "ท็อปส์", "tops", "ซีเจ", "cj", "ซุปเปอร์", "supermarket", "มินิมาร์ท"
+    )) {
+      return "supplies";
     }
-    return { emoji: "🧾", color: BRAND_COLORS.Indigo, label: "อื่นๆ" };
+    return "other";
+  }
+
+  function categoryStyleFor(title = "", explicitCategory = "") {
+    if (explicitCategory && CATEGORY_BY_KEY.has(explicitCategory)) {
+      const c = CATEGORY_BY_KEY.get(explicitCategory);
+      return { key: c.key, emoji: c.emoji, color: c.color, label: c.label };
+    }
+    const key = detectCategoryKey(title);
+    const c = CATEGORY_BY_KEY.get(key) || CATEGORY_BY_KEY.get("other");
+    return { key: c.key, emoji: c.emoji, color: c.color, label: c.label };
   }
 
   function computeCategoryStats(expenses = []) {
@@ -386,7 +435,7 @@
     if (total <= 0) return [];
     const map = new Map();
     for (const exp of expenses) {
-      const st = categoryStyleFor(exp.title);
+      const st = categoryStyleFor(exp.title, exp.category);
       const prev = map.get(st.label) || {
         label: st.label,
         emoji: st.emoji,
@@ -823,6 +872,7 @@
     expenseFormParticipants: new Set(),
     expenseFormSplitMode: "headcount",
     expenseFormSplitValues: {},
+    expenseFormCategory: "",
     expenseFormReceiptDataUrl: null,
     expenseFormReceiptFile: null,
     isUploadingReceipt: false,
@@ -1434,6 +1484,7 @@
             e.splitMode === "exact" || e.splitMode === "shares" ? e.splitMode : "headcount",
           splitValues:
             e.splitValues && typeof e.splitValues === "object" ? e.splitValues : {},
+          category: e.category || "",
           receiptUrl: normalizeReceiptDataUrl(e.receiptImageBase64),
           createdByUid: e.createdByUid || "",
           createdByName: e.createdByName || "",
@@ -1762,6 +1813,7 @@
         expense.splitValues && typeof expense.splitValues === "object"
           ? expense.splitValues
           : {},
+      category: expense.category || "",
       receiptUrl: normalizeReceiptDataUrl(expense.receiptImageBase64),
       createdByUid: expense.createdByUid || "",
       createdByName: expense.createdByName || "",
@@ -1861,6 +1913,7 @@
             exp.splitValues && typeof exp.splitValues === "object"
               ? exp.splitValues
               : {},
+          category: exp.category || "",
           receiptUrl: normalizeReceiptDataUrl(exp.receiptImageBase64),
           createdByUid: exp.createdByUid || me.uid,
           createdByName: exp.createdByName || me.name,
@@ -2654,7 +2707,7 @@
       if (exp.createdByUid && exp.createdByName) {
         recorderSeen.set(exp.createdByUid, exp.createdByName);
       }
-      const st = categoryStyleFor(exp.title);
+      const st = categoryStyleFor(exp.title, exp.category);
       catSeen.set(st.label, `${st.emoji} ${st.label}`);
     });
 
@@ -2731,7 +2784,7 @@
       if (filter.startsWith("recorder:") && exp.createdByUid !== filter.slice(9)) {
         return false;
       }
-      if (filter.startsWith("cat:") && categoryStyleFor(exp.title).label !== filter.slice(4)) {
+      if (filter.startsWith("cat:") && categoryStyleFor(exp.title, exp.category).label !== filter.slice(4)) {
         return false;
       }
       if (searchQ) {
@@ -2800,7 +2853,7 @@
         }
       }
 
-      const style = categoryStyleFor(expense.title);
+      const style = categoryStyleFor(expense.title, expense.category);
       const payerMember = memberMap.get(expense.payerId);
       const payerName = payerMember?.name || "ไม่ทราบ";
       const participantText =
@@ -3390,16 +3443,37 @@
   }
 
   // --- Expense Editor Sheet ---
+  function getEffectiveFormCategoryKey() {
+    if (state.expenseFormCategory && CATEGORY_BY_KEY.has(state.expenseFormCategory)) {
+      return state.expenseFormCategory;
+    }
+    const typed = dom.expenseTitleInput?.value?.trim() || "";
+    return typed ? detectCategoryKey(typed) : "";
+  }
+
+  function renderCategoryPresetSelection() {
+    if (!dom.expenseCategoryPresets) return;
+    const activeKey = getEffectiveFormCategoryKey();
+    dom.expenseCategoryPresets.querySelectorAll(".preset-chip").forEach((chip) => {
+      chip.classList.toggle("selected", chip.dataset.categoryKey === activeKey);
+    });
+    const cat = activeKey ? CATEGORY_BY_KEY.get(activeKey) : null;
+    if (dom.expenseTitleInput) {
+      dom.expenseTitleInput.placeholder = cat?.placeholder || "เช่น ค่าอาหาร, ค่าน้ำมัน, ที่พัก";
+    }
+  }
+
   function initCategoryPresets() {
     dom.expenseCategoryPresets.innerHTML = "";
     DEFAULT_EXPENSE_CATEGORIES.forEach((cat) => {
-      const fullTitle = `${cat.emoji} ${cat.label}`;
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "preset-chip";
-      chip.textContent = fullTitle;
+      chip.dataset.categoryKey = cat.key;
+      chip.textContent = `${cat.emoji} ${cat.label}`;
       chip.addEventListener("click", () => {
-        dom.expenseTitleInput.value = fullTitle;
+        state.expenseFormCategory = cat.key;
+        renderCategoryPresetSelection();
         validateExpenseSheetForm();
       });
       dom.expenseCategoryPresets.appendChild(chip);
@@ -3469,6 +3543,11 @@
 
     dom.expenseTitleInput.value = isEdit ? editingExpense.title : "";
     dom.expenseAmountInput.value = isEdit ? String(editingExpense.amount) : "";
+    state.expenseFormCategory =
+      isEdit && editingExpense.category && CATEGORY_BY_KEY.has(editingExpense.category)
+        ? editingExpense.category
+        : "";
+    renderCategoryPresetSelection();
     dom.expenseTitleInput.disabled = isReadOnly;
     dom.expenseAmountInput.disabled = isReadOnly;
     dom.expenseDateInput.disabled = isReadOnly;
@@ -3874,6 +3953,11 @@
       });
     }
 
+    const finalCategory =
+      state.expenseFormCategory && CATEGORY_BY_KEY.has(state.expenseFormCategory)
+        ? state.expenseFormCategory
+        : detectCategoryKey(title);
+
     let savedExpense = null;
     if (isEdit && existingItem) {
       savedExpense = {
@@ -3885,6 +3969,7 @@
         participantIds,
         splitMode,
         splitValues,
+        category: finalCategory,
         receiptImageBase64: finalReceiptUrl,
         updatedByUid: me.uid || existingItem.updatedByUid || "",
         updatedByName: me.name || existingItem.updatedByName || "",
@@ -3905,6 +3990,7 @@
         participantIds,
         splitMode,
         splitValues,
+        category: finalCategory,
         receiptImageBase64: finalReceiptUrl,
         createdByUid: me.uid || "",
         createdByName: me.name || "",
@@ -4098,7 +4184,7 @@
       (a, b) => (a.dateMillis || 0) - (b.dateMillis || 0)
     );
     sortedExp.forEach((e) => {
-      const cat = categoryStyleFor(e.title).label;
+      const cat = categoryStyleFor(e.title, e.category).label;
       const payer = memberMap.get(e.payerId)?.name || "ไม่ทราบ";
       const parts = (e.participantIds || [])
         .map((id) => memberMap.get(id)?.name)
@@ -4920,7 +5006,10 @@
     );
 
     // Expense Editor Sheet Controls
-    dom.expenseTitleInput.addEventListener("input", validateExpenseSheetForm);
+    dom.expenseTitleInput.addEventListener("input", () => {
+      renderCategoryPresetSelection();
+      validateExpenseSheetForm();
+    });
     dom.expenseAmountInput.addEventListener("input", () => {
       updateCustomSplitSummaryOnly();
       validateExpenseSheetForm();

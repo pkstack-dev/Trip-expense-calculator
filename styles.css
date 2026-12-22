@@ -1633,6 +1633,13 @@ button:disabled {
   border-color: var(--primary);
 }
 
+.preset-chip.selected {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border-color: var(--primary);
+  font-weight: 700;
+}
+
 .amount-date-row {
   display: flex;
   gap: 10px;
