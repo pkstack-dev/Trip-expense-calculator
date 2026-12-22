@@ -192,7 +192,11 @@
       updatedByUid: e.updatedByUid || "",
       updatedByName: e.updatedByName || "",
       updatedByAvatar: e.updatedByAvatar || "",
-      updatedAtMs: Number(e.updatedAtMs) || 0
+      updatedAtMs: Number(e.updatedAtMs) || 0,
+      splitMode:
+        e.splitMode === "exact" || e.splitMode === "shares" ? e.splitMode : "headcount",
+      splitValues:
+        e.splitValues && typeof e.splitValues === "object" ? { ...e.splitValues } : {}
     };
   }
 
@@ -220,6 +224,10 @@
           ? data.totalAmount
           : expenses.reduce((s, e) => s + e.amount, 0),
       summaryText: data.summaryText || "",
+      settlementStatus:
+        data.settlementStatus && typeof data.settlementStatus === "object"
+          ? { ...data.settlementStatus }
+          : {},
       members,
       expenses
     };
@@ -254,6 +262,10 @@
       totalAmount: Number(data.totalAmount) || 0,
       expensesCount: Number(data.expensesCount) || 0,
       updatedAtMs: Number(data.updatedAtMs) || 0,
+      settlementStatus:
+        data.settlementStatus && typeof data.settlementStatus === "object"
+          ? { ...data.settlementStatus }
+          : {},
       members,
       expenses: []
     };
@@ -346,27 +358,111 @@
     const t = String(title).toLowerCase();
     const has = (...words) => words.some((w) => t.includes(w));
     if (has("น้ำมัน", "ค่ารถ", "เดินทาง", "ทางด่วน", "แท็กซี่", "taxi", "grab", "รถ", "เรือ", "bts", "mrt")) {
-      return { emoji: "🚗", color: BRAND_COLORS.Sky };
+      return { emoji: "🚗", color: BRAND_COLORS.Sky, label: "เดินทาง/น้ำมัน" };
     }
     if (has("ที่พัก", "โรงแรม", "รีสอร์ท", "บ้านพัก", "hotel", "airbnb")) {
-      return { emoji: "🏨", color: BRAND_COLORS.Violet };
+      return { emoji: "🏨", color: BRAND_COLORS.Violet, label: "ที่พัก" };
     }
     if (has("กาแฟ", "คาเฟ่", "ขนม", "ของว่าง", "cafe", "coffee")) {
-      return { emoji: "☕", color: BRAND_COLORS.Coffee };
+      return { emoji: "☕", color: BRAND_COLORS.Coffee, label: "คาเฟ่/ของว่าง" };
     }
     if (has("เครื่องดื่ม", "เบียร์", "เหล้า", "beer", "บาร์")) {
-      return { emoji: "🍻", color: BRAND_COLORS.Amber };
+      return { emoji: "🍻", color: BRAND_COLORS.Amber, label: "เครื่องดื่ม" };
     }
     if (has("ตั๋ว", "บัตร", "เข้าชม", "กิจกรรม", "ticket")) {
-      return { emoji: "🎫", color: BRAND_COLORS.Rose };
+      return { emoji: "🎫", color: BRAND_COLORS.Rose, label: "บัตร/กิจกรรม" };
     }
     if (has("ของใช้", "ส่วนกลาง", "ซื้อของ", "มาร์ท", "7-11", "เซเว่น")) {
-      return { emoji: "🛒", color: BRAND_COLORS.Teal };
+      return { emoji: "🛒", color: BRAND_COLORS.Teal, label: "ของใช้ส่วนกลาง" };
     }
     if (has("อาหาร", "ข้าว", "กุ้ง", "ปิ้ง", "ชาบู", "บุฟ", "หมูกระทะ", "ซีฟู้ด", "ก๋วยเตี๋ยว")) {
-      return { emoji: "🍲", color: BRAND_COLORS.Orange };
+      return { emoji: "🍲", color: BRAND_COLORS.Orange, label: "อาหาร" };
     }
-    return { emoji: "🧾", color: BRAND_COLORS.Indigo };
+    return { emoji: "🧾", color: BRAND_COLORS.Indigo, label: "อื่นๆ" };
+  }
+
+  function computeCategoryStats(expenses = []) {
+    const total = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    if (total <= 0) return [];
+    const map = new Map();
+    for (const exp of expenses) {
+      const st = categoryStyleFor(exp.title);
+      const prev = map.get(st.label) || {
+        label: st.label,
+        emoji: st.emoji,
+        color: st.color,
+        amount: 0,
+        count: 0
+      };
+      prev.amount += Number(exp.amount || 0);
+      prev.count += 1;
+      map.set(st.label, prev);
+    }
+    return Array.from(map.values())
+      .sort((a, b) => b.amount - a.amount)
+      .map((item) => ({
+        ...item,
+        percent: (item.amount / total) * 100
+      }));
+  }
+
+  function settlementKeyFor(fromId, toId) {
+    return `${fromId}__${toId}`;
+  }
+
+  // EMVCo Thai PromptPay QR payload generator + CRC16-CCITT
+  function formatEmvTlv(id, value) {
+    const str = String(value);
+    return `${id}${String(str.length).padStart(2, "0")}${str}`;
+  }
+
+  function crc16Ccitt(payload) {
+    let crc = 0xffff;
+    for (let i = 0; i < payload.length; i++) {
+      crc ^= payload.charCodeAt(i) << 8;
+      for (let j = 0; j < 8; j++) {
+        if ((crc & 0x8000) !== 0) {
+          crc = ((crc << 1) ^ 0x1021) & 0xffff;
+        } else {
+          crc = (crc << 1) & 0xffff;
+        }
+      }
+    }
+    return crc.toString(16).toUpperCase().padStart(4, "0");
+  }
+
+  function buildPromptPayPayload(rawTarget, amount = 0) {
+    const digits = String(rawTarget || "").replace(/\D/g, "");
+    let subId = "";
+    let formattedTarget = "";
+    if (digits.length === 10 && digits.startsWith("0")) {
+      subId = "01";
+      formattedTarget = `0066${digits.slice(1)}`;
+    } else if (digits.length === 13) {
+      subId = "02";
+      formattedTarget = digits;
+    } else if (digits.length === 15) {
+      subId = "03";
+      formattedTarget = digits;
+    } else {
+      return "";
+    }
+
+    const numAmt = Number(amount) || 0;
+    const merchantInfo =
+      formatEmvTlv("00", "A000000677010111") + formatEmvTlv(subId, formattedTarget);
+
+    let payload = "";
+    payload += formatEmvTlv("00", "01");
+    payload += formatEmvTlv("01", numAmt > 0 ? "12" : "11");
+    payload += formatEmvTlv("29", merchantInfo);
+    payload += formatEmvTlv("53", "764"); // THB
+    if (numAmt > 0) {
+      payload += formatEmvTlv("54", numAmt.toFixed(2));
+    }
+    payload += formatEmvTlv("58", "TH");
+    payload += "6304";
+    return payload + crc16Ccitt(payload);
   }
 
   // ============================================================================
@@ -436,6 +532,43 @@
         .map((id) => memberById.get(id))
         .filter(Boolean);
 
+      if (validParticipants.length === 0) continue;
+
+      const expAmount = Number(exp.amount || 0);
+      const splitMode =
+        exp.splitMode === "exact" || exp.splitMode === "shares" ? exp.splitMode : "headcount";
+      const splitValues =
+        exp.splitValues && typeof exp.splitValues === "object" ? exp.splitValues : {};
+
+      if (splitMode === "exact") {
+        const assignedTotal = validParticipants.reduce(
+          (sum, p) => sum + Math.max(0, Number(splitValues[p.id]) || 0),
+          0
+        );
+        if (assignedTotal > 0) {
+          for (const participant of validParticipants) {
+            const share = Math.max(0, Number(splitValues[participant.id]) || 0);
+            costMap.set(participant.id, (costMap.get(participant.id) || 0) + share);
+          }
+          continue;
+        }
+      }
+
+      if (splitMode === "shares") {
+        const totalShares = validParticipants.reduce(
+          (sum, p) => sum + Math.max(0, Number(splitValues[p.id]) || 0),
+          0
+        );
+        if (totalShares > 0) {
+          for (const participant of validParticipants) {
+            const w = Math.max(0, Number(splitValues[participant.id]) || 0);
+            const share = expAmount * (w / totalShares);
+            costMap.set(participant.id, (costMap.get(participant.id) || 0) + share);
+          }
+          continue;
+        }
+      }
+
       const totalWeight = validParticipants.reduce(
         (sum, p) => sum + Math.max(1, Number(p.headcount) || 1),
         0
@@ -444,7 +577,7 @@
       if (totalWeight > 0) {
         for (const participant of validParticipants) {
           const weight = Math.max(1, Number(participant.headcount) || 1);
-          const share = Number(exp.amount || 0) * (weight / totalWeight);
+          const share = expAmount * (weight / totalWeight);
           costMap.set(participant.id, (costMap.get(participant.id) || 0) + share);
         }
       }
@@ -537,6 +670,7 @@
     formatPromptPay,
     displayTitle,
     categoryStyleFor,
+    computeCategoryStats,
     formatAmount,
     formatThaiDate
   };
@@ -638,7 +772,8 @@
         sharedTripId: state.sharedTripId,
         tripName: state.tripName,
         members: state.members,
-        expenses: state.expenses
+        expenses: state.expenses,
+        settlementStatus: state.settlementStatus
       };
       localStorage.setItem(STORAGE_KEYS.ACTIVE_DRAFT, JSON.stringify(draft));
     } catch (_) {}
@@ -653,9 +788,16 @@
     tripName: savedDraft?.tripName || defaultTripName(),
     members: Array.isArray(savedDraft?.members) ? savedDraft.members : [],
     expenses: Array.isArray(savedDraft?.expenses) ? savedDraft.expenses : [],
+    settlementStatus:
+      savedDraft?.settlementStatus && typeof savedDraft.settlementStatus === "object"
+        ? savedDraft.settlementStatus
+        : {},
     friendBook: loadLocalFriendBook(),
     balances: [],
     settlements: [],
+    expenseSearch: "",
+    expenseSort: "date_desc",
+    expenseFilter: "all",
     isDarkMode: loadDarkModePref(),
     currentUser: null,
     cloudTrips: [],
@@ -679,9 +821,16 @@
     expenseFormDateMillis: Date.now(),
     expenseFormPayerId: "",
     expenseFormParticipants: new Set(),
+    expenseFormSplitMode: "headcount",
+    expenseFormSplitValues: {},
     expenseFormReceiptDataUrl: null,
     expenseFormReceiptFile: null,
     isUploadingReceipt: false,
+
+    pendingDeleteExpenseId: null,
+    lastDeletedExpense: null,
+    activeQrTarget: null,
+    activeSlipSettlementKey: null,
 
     latestSummaryCanvas: null
   };
@@ -743,10 +892,23 @@
     // Expenses Card
     expensesSubtitle: document.getElementById("expensesSubtitle"),
     btnSectionAddExpense: document.getElementById("btnSectionAddExpense"),
+    expensesToolbar: document.getElementById("expensesToolbar"),
+    expenseSearchInput: document.getElementById("expenseSearchInput"),
+    btnClearExpenseSearch: document.getElementById("btnClearExpenseSearch"),
+    expenseSortSelect: document.getElementById("expenseSortSelect"),
+    expenseFilterChips: document.getElementById("expenseFilterChips"),
+    expenseFilterEmpty: document.getElementById("expenseFilterEmpty"),
     expensesEmptyState: document.getElementById("expensesEmptyState"),
     expensesEmptyMsg: document.getElementById("expensesEmptyMsg"),
     btnFirstExpense: document.getElementById("btnFirstExpense"),
     expensesList: document.getElementById("expensesList"),
+
+    // Category Stats Card
+    categoryStatsCard: document.getElementById("categoryStatsCard"),
+    categoryStatsSubtitle: document.getElementById("categoryStatsSubtitle"),
+    categoryTopPill: document.getElementById("categoryTopPill"),
+    categoryStackedBar: document.getElementById("categoryStackedBar"),
+    categoryStatsList: document.getElementById("categoryStatsList"),
 
     // Balances Card
     balancesEmptyState: document.getElementById("balancesEmptyState"),
@@ -761,6 +923,7 @@
     btnCopyLineSummary: document.getElementById("btnCopyLineSummary"),
     btnShareImageSummary: document.getElementById("btnShareImageSummary"),
     btnShareTextSummary: document.getElementById("btnShareTextSummary"),
+    btnExportCsv: document.getElementById("btnExportCsv"),
     btnOpenShareTripSheet: document.getElementById("btnOpenShareTripSheet"),
     btnOpenShareTripText: document.getElementById("btnOpenShareTripText"),
     btnBottomSaveCloud: document.getElementById("btnBottomSaveCloud"),
@@ -821,7 +984,13 @@
     expenseParticipantsLabel: document.getElementById("expenseParticipantsLabel"),
     btnSelectAllParticipants: document.getElementById("btnSelectAllParticipants"),
     btnClearParticipants: document.getElementById("btnClearParticipants"),
+    expenseSplitModeTabs: document.getElementById("expenseSplitModeTabs"),
     expenseParticipantChips: document.getElementById("expenseParticipantChips"),
+    expenseCustomSplitBox: document.getElementById("expenseCustomSplitBox"),
+    customSplitHelpText: document.getElementById("customSplitHelpText"),
+    btnSplitEvenly: document.getElementById("btnSplitEvenly"),
+    customSplitInputsList: document.getElementById("customSplitInputsList"),
+    customSplitSummary: document.getElementById("customSplitSummary"),
     expenseReceiptInput: document.getElementById("expenseReceiptInput"),
     btnAttachReceipt: document.getElementById("btnAttachReceipt"),
     btnAttachReceiptText: document.getElementById("btnAttachReceiptText"),
@@ -836,6 +1005,9 @@
 
     // Image Preview Sheet
     sheetImagePreview: document.getElementById("sheetImagePreview"),
+    optImgShowAllExpenses: document.getElementById("optImgShowAllExpenses"),
+    optImgShowRecorder: document.getElementById("optImgShowRecorder"),
+    optImgShowCategoryStats: document.getElementById("optImgShowCategoryStats"),
     imagePreviewLoading: document.getElementById("imagePreviewLoading"),
     summaryPreviewImg: document.getElementById("summaryPreviewImg"),
     btnDownloadSummaryImg: document.getElementById("btnDownloadSummaryImg"),
@@ -906,7 +1078,28 @@
     btnCancelJoinTrip: document.getElementById("btnCancelJoinTrip"),
     btnConfirmJoinTrip: document.getElementById("btnConfirmJoinTrip"),
 
-    snackbar: document.getElementById("snackbar")
+    // Delete Expense Confirm Dialog
+    dialogDeleteExpenseConfirm: document.getElementById("dialogDeleteExpenseConfirm"),
+    deleteExpText: document.getElementById("deleteExpText"),
+    btnCancelDeleteExp: document.getElementById("btnCancelDeleteExp"),
+    btnConfirmDeleteExp: document.getElementById("btnConfirmDeleteExp"),
+
+    // PromptPay QR Dialog
+    dialogPromptPayQr: document.getElementById("dialogPromptPayQr"),
+    ppQrReceiverName: document.getElementById("ppQrReceiverName"),
+    ppQrReceiverId: document.getElementById("ppQrReceiverId"),
+    ppQrAmount: document.getElementById("ppQrAmount"),
+    ppQrCanvas: document.getElementById("ppQrCanvas"),
+    ppQrHint: document.getElementById("ppQrHint"),
+    btnCopyFromQr: document.getElementById("btnCopyFromQr"),
+    btnDownloadQrPng: document.getElementById("btnDownloadQrPng"),
+    btnClosePpQr: document.getElementById("btnClosePpQr"),
+
+    settlementSlipInput: document.getElementById("settlementSlipInput"),
+
+    snackbar: document.getElementById("snackbar"),
+    snackbarText: document.getElementById("snackbarText"),
+    snackbarUndoBtn: document.getElementById("snackbarUndoBtn")
   };
 
   // ============================================================================
@@ -914,14 +1107,35 @@
   // ============================================================================
 
   let snackbarTimer = null;
-  function showMessage(msg) {
+  let snackbarActionHandler = null;
+  function showMessage(msg, options = {}) {
     if (!msg) return;
-    dom.snackbar.textContent = msg;
+    const { actionLabel = "", onAction = null, duration = 3200 } = options || {};
+    if (dom.snackbarText) {
+      dom.snackbarText.textContent = msg;
+    } else {
+      dom.snackbar.textContent = msg;
+    }
+    if (dom.snackbarUndoBtn) {
+      if (actionLabel && typeof onAction === "function") {
+        snackbarActionHandler = onAction;
+        dom.snackbarUndoBtn.textContent = actionLabel;
+        dom.snackbarUndoBtn.classList.remove("hidden");
+        dom.snackbar.classList.add("has-action");
+      } else {
+        snackbarActionHandler = null;
+        dom.snackbarUndoBtn.classList.add("hidden");
+        dom.snackbar.classList.remove("has-action");
+      }
+    }
     dom.snackbar.classList.add("visible");
     if (snackbarTimer) clearTimeout(snackbarTimer);
     snackbarTimer = setTimeout(() => {
       dom.snackbar.classList.remove("visible");
-    }, 3200);
+      dom.snackbar.classList.remove("has-action");
+      if (dom.snackbarUndoBtn) dom.snackbarUndoBtn.classList.add("hidden");
+      snackbarActionHandler = null;
+    }, duration);
   }
 
   /**
@@ -1205,6 +1419,7 @@
         summaryText,
         friendsCount: state.members.length,
         expensesCount: state.expenses.length,
+        settlementStatus: state.settlementStatus || {},
         friendsData: serializeMembers(state.members),
         expensesData: state.expenses.map((e) => ({
           id: e.id,
@@ -1215,6 +1430,10 @@
           amount: Number(e.amount || 0),
           payerId: e.payerId,
           participantIds: e.participantIds || [],
+          splitMode:
+            e.splitMode === "exact" || e.splitMode === "shares" ? e.splitMode : "headcount",
+          splitValues:
+            e.splitValues && typeof e.splitValues === "object" ? e.splitValues : {},
           receiptUrl: normalizeReceiptDataUrl(e.receiptImageBase64),
           createdByUid: e.createdByUid || "",
           createdByName: e.createdByName || "",
@@ -1409,6 +1628,11 @@
       state.tripName = defaultTripName();
       state.members = [];
       state.expenses = [];
+      state.settlementStatus = {};
+      state.expenseSearch = "";
+      state.expenseFilter = "all";
+      if (dom.expenseSearchInput) dom.expenseSearchInput.value = "";
+      if (dom.btnClearExpenseSearch) dom.btnClearExpenseSearch.classList.add("hidden");
       dom.tripNameInput.value = state.tripName;
     }
     recalculateState();
@@ -1454,6 +1678,7 @@
           state.tripName = normalized.tripName;
         }
         state.members = normalized.members;
+        state.settlementStatus = normalized.settlementStatus || {};
         recalculateState();
 
         if (!dom.sheetShareTrip.classList.contains("hidden")) {
@@ -1529,6 +1754,14 @@
       date: toIsoDateString(expense.dateMillis),
       payerId: expense.payerId,
       participantIds: expense.participantIds || [],
+      splitMode:
+        expense.splitMode === "exact" || expense.splitMode === "shares"
+          ? expense.splitMode
+          : "headcount",
+      splitValues:
+        expense.splitValues && typeof expense.splitValues === "object"
+          ? expense.splitValues
+          : {},
       receiptUrl: normalizeReceiptDataUrl(expense.receiptImageBase64),
       createdByUid: expense.createdByUid || "",
       createdByName: expense.createdByName || "",
@@ -1601,6 +1834,7 @@
           }
         },
         friendsData: serializeMembers(state.members),
+        settlementStatus: state.settlementStatus || {},
         totalAmount,
         expensesCount: state.expenses.length,
         createdAtMs: nowMs,
@@ -1619,6 +1853,14 @@
           date: toIsoDateString(exp.dateMillis),
           payerId: exp.payerId,
           participantIds: exp.participantIds || [],
+          splitMode:
+            exp.splitMode === "exact" || exp.splitMode === "shares"
+              ? exp.splitMode
+              : "headcount",
+          splitValues:
+            exp.splitValues && typeof exp.splitValues === "object"
+              ? exp.splitValues
+              : {},
           receiptUrl: normalizeReceiptDataUrl(exp.receiptImageBase64),
           createdByUid: exp.createdByUid || me.uid,
           createdByName: exp.createdByName || me.name,
@@ -2123,6 +2365,7 @@
     renderExpensesSection();
     renderBalancesSection();
     renderSettlementsSection();
+    renderCategoryStatsSection();
     updateQuickActionCounts();
   }
 
@@ -2397,6 +2640,57 @@
     });
   }
 
+  function renderExpensesFilterChips() {
+    if (!dom.expenseFilterChips) return;
+    const chips = [{ id: "all", label: `ทั้งหมด (${state.expenses.length})` }];
+
+    const payerSeen = new Map();
+    const recorderSeen = new Map();
+    const catSeen = new Map();
+
+    state.expenses.forEach((exp) => {
+      const m = state.members.find((mem) => mem.id === exp.payerId);
+      if (m) payerSeen.set(m.id, m.name);
+      if (exp.createdByUid && exp.createdByName) {
+        recorderSeen.set(exp.createdByUid, exp.createdByName);
+      }
+      const st = categoryStyleFor(exp.title);
+      catSeen.set(st.label, `${st.emoji} ${st.label}`);
+    });
+
+    payerSeen.forEach((name, id) => {
+      chips.push({ id: `payer:${id}`, label: `จ่าย: ${name}` });
+    });
+    if (recorderSeen.size > 1) {
+      recorderSeen.forEach((name, uid) => {
+        chips.push({ id: `recorder:${uid}`, label: `บันทึก: ${name}` });
+      });
+    }
+    if (catSeen.size > 1) {
+      catSeen.forEach((labelText, labelKey) => {
+        chips.push({ id: `cat:${labelKey}`, label: labelText });
+      });
+    }
+
+    // Reset stale filter
+    if (!chips.some((c) => c.id === state.expenseFilter)) {
+      state.expenseFilter = "all";
+    }
+
+    dom.expenseFilterChips.innerHTML = "";
+    chips.forEach((c) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `exp-filter-chip ${state.expenseFilter === c.id ? "active" : ""}`;
+      btn.textContent = c.label;
+      btn.addEventListener("click", () => {
+        state.expenseFilter = c.id;
+        renderExpensesSection();
+      });
+      dom.expenseFilterChips.appendChild(btn);
+    });
+  }
+
   function renderExpensesSection() {
     const hasMembers = state.members.length > 0;
     const hasExpenses = state.expenses.length > 0;
@@ -2407,6 +2701,9 @@
       : "จดบิลและสลิปของทริป";
     dom.btnSectionAddExpense.classList.toggle("hidden", !hasMembers || !canEditTrip);
 
+    if (dom.expensesToolbar) {
+      dom.expensesToolbar.classList.toggle("hidden", !hasExpenses);
+    }
     dom.expensesEmptyState.classList.toggle("hidden", hasExpenses);
     dom.expensesList.classList.toggle("hidden", !hasExpenses);
 
@@ -2417,13 +2714,92 @@
         ? 'กด "+ เพิ่มรายการ" เพื่อเริ่มจดบิลและหารค่าใช้จ่าย'
         : "เพิ่มสมาชิกในทริปด้านบนก่อน แล้วจึงบันทึกรายการ";
       dom.btnFirstExpense.classList.toggle("hidden", !hasMembers || !canEditTrip);
+      if (dom.expenseFilterEmpty) dom.expenseFilterEmpty.classList.add("hidden");
       return;
     }
 
-    const memberMap = new Map(state.members.map((m) => [m.id, m]));
-    dom.expensesList.innerHTML = "";
+    renderExpensesFilterChips();
 
-    state.expenses.forEach((expense, idx) => {
+    const memberMap = new Map(state.members.map((m) => [m.id, m]));
+    const searchQ = (state.expenseSearch || "").trim().toLowerCase();
+    const filter = state.expenseFilter || "all";
+
+    let filtered = state.expenses.filter((exp) => {
+      if (filter.startsWith("payer:") && exp.payerId !== filter.slice(6)) {
+        return false;
+      }
+      if (filter.startsWith("recorder:") && exp.createdByUid !== filter.slice(9)) {
+        return false;
+      }
+      if (filter.startsWith("cat:") && categoryStyleFor(exp.title).label !== filter.slice(4)) {
+        return false;
+      }
+      if (searchQ) {
+        const payerName = (memberMap.get(exp.payerId)?.name || "").toLowerCase();
+        const recName = (exp.createdByName || "").toLowerCase();
+        const titleStr = (exp.title || "").toLowerCase();
+        const dateStr = formatThaiDate(exp.dateMillis).toLowerCase();
+        if (
+          !titleStr.includes(searchQ) &&
+          !payerName.includes(searchQ) &&
+          !recName.includes(searchQ) &&
+          !dateStr.includes(searchQ)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const sortMode = state.expenseSort || "date_desc";
+    filtered = [...filtered].sort((a, b) => {
+      if (sortMode === "date_asc") {
+        return (a.dateMillis || 0) - (b.dateMillis || 0) || (a.createdAtMs || 0) - (b.createdAtMs || 0);
+      }
+      if (sortMode === "amount_desc") {
+        return Number(b.amount || 0) - Number(a.amount || 0);
+      }
+      if (sortMode === "amount_asc") {
+        return Number(a.amount || 0) - Number(b.amount || 0);
+      }
+      // date_desc (default)
+      return (b.dateMillis || 0) - (a.dateMillis || 0) || (b.createdAtMs || 0) - (a.createdAtMs || 0);
+    });
+
+    if (dom.expenseFilterEmpty) {
+      dom.expenseFilterEmpty.classList.toggle("hidden", filtered.length > 0);
+    }
+    dom.expensesList.classList.toggle("hidden", filtered.length === 0);
+    if (filtered.length === 0) return;
+
+    dom.expensesList.innerHTML = "";
+    const groupByDate = sortMode === "date_desc" || sortMode === "date_asc";
+    let lastDateKey = "";
+    const dateTotals = new Map();
+    if (groupByDate) {
+      filtered.forEach((exp) => {
+        const dk = toIsoDateString(exp.dateMillis);
+        dateTotals.set(dk, (dateTotals.get(dk) || 0) + Number(exp.amount || 0));
+      });
+    }
+
+    filtered.forEach((expense, idx) => {
+      if (groupByDate) {
+        const dk = toIsoDateString(expense.dateMillis);
+        if (dk !== lastDateKey) {
+          lastDateKey = dk;
+          const grpHeader = document.createElement("div");
+          grpHeader.className = "expense-date-group-header";
+          const dLabel = document.createElement("span");
+          dLabel.textContent = `📅 ${formatThaiDate(expense.dateMillis)}`;
+          const dTotal = document.createElement("span");
+          dTotal.textContent = `รวม ฿${formatAmount(dateTotals.get(dk) || 0)}`;
+          grpHeader.appendChild(dLabel);
+          grpHeader.appendChild(dTotal);
+          dom.expensesList.appendChild(grpHeader);
+        }
+      }
+
       const style = categoryStyleFor(expense.title);
       const payerMember = memberMap.get(expense.payerId);
       const payerName = payerMember?.name || "ไม่ทราบ";
@@ -2450,6 +2826,12 @@
       const titleEl = document.createElement("div");
       titleEl.className = "expense-title";
       titleEl.textContent = displayTitle(expense.title);
+      if (expense.splitMode === "exact" || expense.splitMode === "shares") {
+        const spPill = document.createElement("span");
+        spPill.className = "expense-split-pill";
+        spPill.textContent = expense.splitMode === "exact" ? "ระบุยอด" : "ตามหุ้น";
+        titleEl.appendChild(spPill);
+      }
 
       const metaEl = document.createElement("div");
       metaEl.className = "expense-meta";
@@ -2527,7 +2909,7 @@
         delBtn.innerHTML = `<span class="material-symbols-rounded">delete</span>`;
         delBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
-          removeExpense(expense.id);
+          requestDeleteExpense(expense.id);
         });
 
         actions.appendChild(editBtn);
@@ -2552,7 +2934,10 @@
       row.addEventListener("click", () => openExpenseEditorSheet(expense));
       dom.expensesList.appendChild(row);
 
-      if (idx < state.expenses.length - 1) {
+      const nextExp = filtered[idx + 1];
+      const nextDiffDate =
+        groupByDate && nextExp && toIsoDateString(nextExp.dateMillis) !== toIsoDateString(expense.dateMillis);
+      if (nextExp && !nextDiffDate) {
         const div = document.createElement("div");
         div.className = "list-divider";
         dom.expensesList.appendChild(div);
@@ -2618,10 +3003,112 @@
     });
   }
 
+  function toggleSettlementPaid(key) {
+    if (isSharedTripActive() && !canCurrentUserEditSharedTrip()) {
+      showMessage("ทริปนี้ปิดรับการแก้ไขชั่วคราว");
+      return;
+    }
+    const prev = state.settlementStatus[key] || {};
+    const nextPaid = !prev.paid;
+    const me = getCurrentUserMeta();
+    const updatedStatus = {
+      ...state.settlementStatus,
+      [key]: {
+        ...prev,
+        paid: nextPaid,
+        paidAtMs: nextPaid ? Date.now() : 0,
+        updatedByName: me.name || ""
+      }
+    };
+    state.settlementStatus = updatedStatus;
+    saveActiveDraft();
+    renderSettlementsSection();
+
+    if (isSharedTripActive()) {
+      syncSharedTripMetaFields({ settlementStatus: updatedStatus }).catch((err) => {
+        showMessage(`ซิงค์สถานะการโอนไม่สำเร็จ: ${err.message}`);
+      });
+    }
+    showMessage(nextPaid ? "✅ ทำเครื่องหมายว่าโอนแล้ว" : "เปลี่ยนเป็นยังไม่โอนแล้ว");
+  }
+
+  function renderCategoryStatsSection() {
+    if (!dom.categoryStatsCard) return;
+    const stats = computeCategoryStats(state.expenses);
+    dom.categoryStatsCard.classList.toggle("hidden", stats.length === 0);
+    if (stats.length === 0) return;
+
+    const top = stats[0];
+    dom.categoryTopPill.textContent = `${top.emoji} ${top.label} (${Math.round(top.percent)}%)`;
+    dom.categoryTopPill.classList.remove("hidden");
+    dom.categoryStatsSubtitle.textContent = `แยกตาม ${stats.length} หมวดหมู่ · รวม ฿${formatAmount(
+      state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0)
+    )}`;
+
+    dom.categoryStackedBar.innerHTML = "";
+    stats.forEach((cat) => {
+      const seg = document.createElement("div");
+      seg.className = "category-stacked-seg";
+      seg.style.width = `${Math.max(2, cat.percent)}%`;
+      seg.style.backgroundColor = cat.color;
+      seg.title = `${cat.label}: ฿${formatAmount(cat.amount)} (${cat.percent.toFixed(1)}%)`;
+      dom.categoryStackedBar.appendChild(seg);
+    });
+
+    dom.categoryStatsList.innerHTML = "";
+    stats.forEach((cat) => {
+      const row = document.createElement("div");
+      row.className = "category-stat-row";
+
+      const em = document.createElement("div");
+      em.className = "category-stat-emoji";
+      em.style.backgroundColor = `${cat.color}22`;
+      em.textContent = cat.emoji;
+
+      const main = document.createElement("div");
+      main.className = "category-stat-main";
+
+      const topLine = document.createElement("div");
+      topLine.className = "category-stat-top";
+      const lbl = document.createElement("span");
+      lbl.className = "category-stat-label";
+      lbl.textContent = `${cat.label} (${cat.count} รายการ)`;
+      const amt = document.createElement("span");
+      amt.className = "category-stat-amount";
+      amt.textContent = `฿${formatAmount(cat.amount)}`;
+      topLine.appendChild(lbl);
+      topLine.appendChild(amt);
+
+      const track = document.createElement("div");
+      track.className = "category-stat-track";
+      const fill = document.createElement("div");
+      fill.className = "category-stat-fill";
+      fill.style.width = `${Math.max(2, cat.percent)}%`;
+      fill.style.backgroundColor = cat.color;
+      track.appendChild(fill);
+
+      main.appendChild(topLine);
+      main.appendChild(track);
+
+      const pct = document.createElement("div");
+      pct.className = "category-stat-pct";
+      pct.textContent = `${cat.percent.toFixed(0)}%`;
+
+      row.appendChild(em);
+      row.appendChild(main);
+      row.appendChild(pct);
+      dom.categoryStatsList.appendChild(row);
+    });
+  }
+
   function renderSettlementsSection() {
     const hasSettlements = state.settlements.length > 0;
+    const paidCount = state.settlements.filter(
+      (t) => state.settlementStatus[settlementKeyFor(t.fromMember.id, t.toMember.id)]?.paid
+    ).length;
+
     dom.settlementsSubtitle.textContent = hasSettlements
-      ? `${state.settlements.length} รายการโอนเพื่อเคลียร์ยอด`
+      ? `${state.settlements.length} รายการโอน · โอนแล้ว ${paidCount}/${state.settlements.length}`
       : "เคลียร์ยอดเรียบร้อย";
 
     dom.settlementsEmptyState.classList.toggle("hidden", hasSettlements);
@@ -2629,10 +3116,15 @@
 
     if (!hasSettlements) return;
 
+    const canEditTrip = canCurrentUserEditSharedTrip();
     dom.settlementsList.innerHTML = "";
     state.settlements.forEach((transfer) => {
+      const sKey = settlementKeyFor(transfer.fromMember.id, transfer.toMember.id);
+      const status = state.settlementStatus[sKey] || {};
+      const isPaid = Boolean(status.paid);
+
       const box = document.createElement("div");
-      box.className = "settlement-box";
+      box.className = `settlement-box ${isPaid ? "is-paid" : ""}`;
 
       const top = document.createElement("div");
       top.className = "settlement-top";
@@ -2672,6 +3164,9 @@
       top.appendChild(amt);
       box.appendChild(top);
 
+      const actionsBar = document.createElement("div");
+      actionsBar.className = "settlement-actions-bar";
+
       const rawPp = (transfer.toMember.promptPay || "").trim();
       if (rawPp) {
         const ppBtn = document.createElement("button");
@@ -2684,7 +3179,68 @@
         ppBtn.addEventListener("click", () => {
           copyTextToClipboard(rawPp, `คัดลอกพร้อมเพย์ ${rawPp} แล้ว`);
         });
-        box.appendChild(ppBtn);
+        actionsBar.appendChild(ppBtn);
+
+        const qrPayload = buildPromptPayPayload(rawPp, transfer.amount);
+        if (qrPayload) {
+          const qrBtn = document.createElement("button");
+          qrBtn.type = "button";
+          qrBtn.className = "settlement-chip-btn is-qr";
+          qrBtn.innerHTML = `
+            <span class="material-symbols-rounded">qr_code_2</span>
+            <span>QR พร้อมเพย์</span>
+          `;
+          qrBtn.addEventListener("click", () => {
+            openPromptPayQrDialog(transfer, rawPp, qrPayload);
+          });
+          actionsBar.appendChild(qrBtn);
+        }
+      }
+
+      const paidBtn = document.createElement("button");
+      paidBtn.type = "button";
+      paidBtn.className = `settlement-chip-btn is-paid-toggle ${isPaid ? "active" : ""}`;
+      paidBtn.disabled = !canEditTrip;
+      paidBtn.innerHTML = `
+        <span class="material-symbols-rounded">${isPaid ? "check_circle" : "radio_button_unchecked"}</span>
+        <span>${isPaid ? "โอนแล้ว" : "ยังไม่โอน"}</span>
+      `;
+      paidBtn.addEventListener("click", () => toggleSettlementPaid(sKey));
+      actionsBar.appendChild(paidBtn);
+
+      if (canEditTrip) {
+        const slipBtn = document.createElement("button");
+        slipBtn.type = "button";
+        slipBtn.className = "settlement-chip-btn";
+        slipBtn.innerHTML = `
+          <span class="material-symbols-rounded">receipt_long</span>
+          <span>${status.slipUrl ? "เปลี่ยนสลิป" : "แนบสลิป"}</span>
+        `;
+        slipBtn.addEventListener("click", () => {
+          state.activeSlipSettlementKey = sKey;
+          dom.settlementSlipInput.click();
+        });
+        actionsBar.appendChild(slipBtn);
+      }
+
+      box.appendChild(actionsBar);
+
+      if (status.slipUrl) {
+        const slipWrap = document.createElement("div");
+        slipWrap.className = "settlement-slip-preview";
+        const img = document.createElement("img");
+        img.className = "settlement-slip-thumb";
+        img.src = status.slipUrl;
+        img.alt = "สลิปการโอน";
+        img.addEventListener("click", () => openReceiptPreviewDialog(status.slipUrl));
+        const txt = document.createElement("span");
+        txt.className = "row-sub";
+        txt.textContent = status.paidAtMs
+          ? `แนบสลิปแล้ว · ${formatThaiDate(status.paidAtMs)}`
+          : "แนบสลิปแล้ว";
+        slipWrap.appendChild(img);
+        slipWrap.appendChild(txt);
+        box.appendChild(slipWrap);
       }
 
       dom.settlementsList.appendChild(box);
@@ -2937,8 +3493,18 @@
         validMemberIds.has(id)
       );
       state.expenseFormParticipants = new Set(filtered);
+      state.expenseFormSplitMode =
+        editingExpense.splitMode === "exact" || editingExpense.splitMode === "shares"
+          ? editingExpense.splitMode
+          : "headcount";
+      state.expenseFormSplitValues =
+        editingExpense.splitValues && typeof editingExpense.splitValues === "object"
+          ? { ...editingExpense.splitValues }
+          : {};
     } else {
       state.expenseFormParticipants = new Set(state.members.map((m) => m.id));
+      state.expenseFormSplitMode = "headcount";
+      state.expenseFormSplitValues = {};
     }
 
     state.expenseFormReceiptDataUrl = isEdit
@@ -2952,6 +3518,7 @@
 
     renderExpenseEditorPayerChips();
     renderExpenseEditorParticipantChips();
+    renderCustomSplitSection();
     renderExpenseEditorReceiptThumb();
     validateExpenseSheetForm();
 
@@ -3032,8 +3599,12 @@
           state.expenseFormParticipants.delete(member.id);
         } else {
           state.expenseFormParticipants.add(member.id);
+          if (state.expenseFormSplitMode === "shares" && !(Number(state.expenseFormSplitValues[member.id]) > 0)) {
+            state.expenseFormSplitValues[member.id] = Math.max(1, Number(member.headcount) || 1);
+          }
         }
         renderExpenseEditorParticipantChips();
+        renderCustomSplitSection();
         validateExpenseSheetForm();
       });
 
@@ -3052,9 +3623,179 @@
     }
   }
 
+  function getExpenseFormReadOnlyFlag() {
+    return (
+      Boolean(state.editingExpenseId) &&
+      !canCurrentUserEditExpense(
+        state.expenses.find((e) => e.id === state.editingExpenseId)
+      )
+    );
+  }
+
+  function updateCustomSplitSummaryOnly() {
+    if (!dom.customSplitSummary) return;
+    const mode = state.expenseFormSplitMode;
+    const billAmt = parseFloat(dom.expenseAmountInput.value) || 0;
+    const participantIds = Array.from(state.expenseFormParticipants);
+    if (mode === "exact") {
+      const assigned = participantIds.reduce(
+        (sum, id) => sum + Math.max(0, Number(state.expenseFormSplitValues[id]) || 0),
+        0
+      );
+      const diff = billAmt - assigned;
+      if (billAmt <= 0) {
+        dom.customSplitSummary.textContent = `รวมที่กรอก: ฿${formatAmount(assigned)}`;
+        dom.customSplitSummary.className = "custom-split-summary";
+      } else if (Math.abs(diff) <= 0.05) {
+        dom.customSplitSummary.textContent = `✅ ครบยอดบิลแล้ว (฿${formatAmount(assigned)})`;
+        dom.customSplitSummary.className = "custom-split-summary is-ok";
+      } else if (diff > 0) {
+        dom.customSplitSummary.textContent = `ยังเหลือต้องระบุอีก ฿${formatAmount(diff)}`;
+        dom.customSplitSummary.className = "custom-split-summary is-error";
+      } else {
+        dom.customSplitSummary.textContent = `เกินยอดบิลไป ฿${formatAmount(-diff)}`;
+        dom.customSplitSummary.className = "custom-split-summary is-error";
+      }
+    } else if (mode === "shares") {
+      const totalShares = participantIds.reduce(
+        (sum, id) => sum + Math.max(0, Number(state.expenseFormSplitValues[id]) || 0),
+        0
+      );
+      if (totalShares <= 0) {
+        dom.customSplitSummary.textContent = "กรุณาระบุหุ้นอย่างน้อย 1 คน";
+        dom.customSplitSummary.className = "custom-split-summary is-error";
+      } else {
+        dom.customSplitSummary.textContent = `รวมทั้งหมด ${formatAmount(totalShares)} หุ้น`;
+        dom.customSplitSummary.className = "custom-split-summary is-ok";
+      }
+      // Refresh previews
+      participantIds.forEach((id) => {
+        const prevEl = dom.customSplitInputsList?.querySelector(`[data-share-preview="${id}"]`);
+        if (prevEl) {
+          const w = Math.max(0, Number(state.expenseFormSplitValues[id]) || 0);
+          prevEl.textContent =
+            billAmt > 0 && totalShares > 0
+              ? `฿${formatAmount(billAmt * (w / totalShares))}`
+              : "";
+        }
+      });
+    }
+  }
+
+  function distributeEvenlyInCustomSplit() {
+    const mode = state.expenseFormSplitMode;
+    const ids = Array.from(state.expenseFormParticipants);
+    if (ids.length === 0) return;
+    if (mode === "exact") {
+      const billAmt = parseFloat(dom.expenseAmountInput.value) || 0;
+      const base = Math.floor((billAmt / ids.length) * 100) / 100;
+      let remainder = Math.round((billAmt - base * ids.length) * 100) / 100;
+      ids.forEach((id, idx) => {
+        const val = idx === 0 ? Math.round((base + remainder) * 100) / 100 : base;
+        state.expenseFormSplitValues[id] = val;
+      });
+    } else if (mode === "shares") {
+      ids.forEach((id) => {
+        const m = state.members.find((mem) => mem.id === id);
+        state.expenseFormSplitValues[id] = Math.max(1, Number(m?.headcount) || 1);
+      });
+    }
+    renderCustomSplitSection();
+    validateExpenseSheetForm();
+  }
+
+  function renderCustomSplitSection() {
+    if (!dom.expenseSplitModeTabs || !dom.expenseCustomSplitBox) return;
+    const isReadOnly = getExpenseFormReadOnlyFlag();
+    const mode = state.expenseFormSplitMode || "headcount";
+
+    dom.expenseSplitModeTabs.querySelectorAll(".split-mode-tab").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.splitMode === mode);
+      btn.disabled = isReadOnly;
+    });
+
+    const participantIds = Array.from(state.expenseFormParticipants);
+    const showBox = (mode === "exact" || mode === "shares") && participantIds.length > 0;
+    dom.expenseCustomSplitBox.classList.toggle("hidden", !showBox);
+    if (!showBox) return;
+
+    dom.customSplitHelpText.textContent =
+      mode === "exact"
+        ? "ระบุยอดเงิน (฿) ของแต่ละคนให้ครบยอดรวมบิล"
+        : "ระบุจำนวนหุ้น/สัดส่วนของแต่ละคน (เช่น 1, 2, 0.5)";
+    dom.btnSplitEvenly.classList.toggle("hidden", isReadOnly);
+    dom.customSplitInputsList.innerHTML = "";
+
+    const memberMap = new Map(state.members.map((m) => [m.id, m]));
+    participantIds.forEach((id) => {
+      const m = memberMap.get(id);
+      if (!m) return;
+      if (state.expenseFormSplitValues[id] === undefined) {
+        state.expenseFormSplitValues[id] =
+          mode === "shares" ? Math.max(1, Number(m.headcount) || 1) : 0;
+      }
+
+      const row = document.createElement("div");
+      row.className = "custom-split-row";
+
+      const av = document.createElement("div");
+      av.className = "avatar-circle avatar-xs";
+      applyAvatarStyle(av, m.name, m.avatarUrl);
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "custom-split-name";
+      nameEl.textContent = m.name;
+
+      const previewEl = document.createElement("span");
+      previewEl.className = "custom-split-preview";
+      previewEl.dataset.sharePreview = id;
+
+      const inp = document.createElement("input");
+      inp.type = "number";
+      inp.className = "custom-split-input";
+      inp.min = "0";
+      inp.step = "any";
+      inp.inputMode = "decimal";
+      inp.disabled = isReadOnly;
+      inp.placeholder = mode === "exact" ? "0.00" : "1";
+      const val = state.expenseFormSplitValues[id];
+      inp.value = val !== undefined && val !== null && val !== "" ? String(val) : "";
+      inp.addEventListener("input", () => {
+        const parsed = parseFloat(inp.value);
+        state.expenseFormSplitValues[id] = isNaN(parsed) ? 0 : Math.max(0, parsed);
+        updateCustomSplitSummaryOnly();
+        validateExpenseSheetForm();
+      });
+
+      row.appendChild(av);
+      row.appendChild(nameEl);
+      if (mode === "shares") row.appendChild(previewEl);
+      row.appendChild(inp);
+      dom.customSplitInputsList.appendChild(row);
+    });
+
+    updateCustomSplitSummaryOnly();
+  }
+
   function validateExpenseSheetForm() {
     const title = dom.expenseTitleInput.value.trim();
     const amount = parseFloat(dom.expenseAmountInput.value);
+    const participantIds = Array.from(state.expenseFormParticipants);
+    let splitValid = true;
+    if (state.expenseFormSplitMode === "exact" && participantIds.length > 0 && !isNaN(amount) && amount > 0) {
+      const assigned = participantIds.reduce(
+        (sum, id) => sum + Math.max(0, Number(state.expenseFormSplitValues[id]) || 0),
+        0
+      );
+      splitValid = Math.abs(amount - assigned) <= 0.05;
+    } else if (state.expenseFormSplitMode === "shares" && participantIds.length > 0) {
+      const totalShares = participantIds.reduce(
+        (sum, id) => sum + Math.max(0, Number(state.expenseFormSplitValues[id]) || 0),
+        0
+      );
+      splitValid = totalShares > 0;
+    }
+
     const canSave =
       !state.isUploadingReceipt &&
       state.members.length > 0 &&
@@ -3062,7 +3803,8 @@
       !isNaN(amount) &&
       amount > 0 &&
       Boolean(state.expenseFormPayerId) &&
-      state.expenseFormParticipants.size > 0;
+      participantIds.length > 0 &&
+      splitValid;
 
     dom.btnSubmitNewExpense.disabled = !canSave;
     dom.btnUpdateEditingExpense.disabled = !canSave;
@@ -3121,6 +3863,17 @@
       }
     }
 
+    const splitMode =
+      state.expenseFormSplitMode === "exact" || state.expenseFormSplitMode === "shares"
+        ? state.expenseFormSplitMode
+        : "headcount";
+    const splitValues = {};
+    if (splitMode !== "headcount") {
+      participantIds.forEach((id) => {
+        splitValues[id] = Math.max(0, Number(state.expenseFormSplitValues[id]) || 0);
+      });
+    }
+
     let savedExpense = null;
     if (isEdit && existingItem) {
       savedExpense = {
@@ -3130,6 +3883,8 @@
         dateMillis: state.expenseFormDateMillis,
         payerId: state.expenseFormPayerId,
         participantIds,
+        splitMode,
+        splitValues,
         receiptImageBase64: finalReceiptUrl,
         updatedByUid: me.uid || existingItem.updatedByUid || "",
         updatedByName: me.name || existingItem.updatedByName || "",
@@ -3148,6 +3903,8 @@
         dateMillis: state.expenseFormDateMillis,
         payerId: state.expenseFormPayerId,
         participantIds,
+        splitMode,
+        splitValues,
         receiptImageBase64: finalReceiptUrl,
         createdByUid: me.uid || "",
         createdByName: me.name || "",
@@ -3175,19 +3932,236 @@
     }
   }
 
-  function removeExpense(expenseId) {
+  function requestDeleteExpense(expenseId) {
     const target = state.expenses.find((e) => e.id === expenseId);
-    if (target && !canCurrentUserEditExpense(target)) {
+    if (!target) return;
+    if (!canCurrentUserEditExpense(target)) {
       showMessage("ลบได้เฉพาะผู้บันทึกรายการนี้หรือเจ้าของทริป");
       return;
     }
+    state.pendingDeleteExpenseId = expenseId;
+    if (dom.deleteExpText) {
+      dom.deleteExpText.textContent = `ต้องการลบรายการ "${displayTitle(target.title)}" (฿${formatAmount(target.amount)}) หรือไม่? หลังลบสามารถกด "เลิกทำ" ได้ทันที`;
+    }
+    dom.dialogDeleteExpenseConfirm.classList.remove("hidden");
+  }
+
+  function removeExpense(expenseId) {
+    const targetIndex = state.expenses.findIndex((e) => e.id === expenseId);
+    if (targetIndex < 0) return;
+    const target = state.expenses[targetIndex];
+    if (!canCurrentUserEditExpense(target)) {
+      showMessage("ลบได้เฉพาะผู้บันทึกรายการนี้หรือเจ้าของทริป");
+      return;
+    }
+    const backup = { ...target };
+    const wasShared = isSharedTripActive();
     state.expenses = state.expenses.filter((e) => e.id !== expenseId);
     recalculateState();
-    if (isSharedTripActive()) {
+    if (wasShared) {
       deleteSharedExpenseFromCloud(expenseId).catch((err) => {
         showMessage(`ลบรายการบน Cloud ไม่สำเร็จ: ${err.message}`);
       });
     }
+
+    showMessage(`ลบ "${displayTitle(backup.title)}" แล้ว`, {
+      actionLabel: "เลิกทำ",
+      duration: 5000,
+      onAction: async () => {
+        const next = [...state.expenses];
+        next.splice(Math.min(targetIndex, next.length), 0, backup);
+        state.expenses = next;
+        recalculateState();
+        if (wasShared && isSharedTripActive()) {
+          try {
+            await saveSharedExpenseToCloud(backup, true);
+          } catch (err) {
+            showMessage(`กู้คืนบน Cloud ไม่สำเร็จ: ${err.message}`);
+          }
+        }
+        showMessage(`กู้คืนรายการ "${displayTitle(backup.title)}" เรียบร้อย!`);
+      }
+    });
+  }
+
+  // --- PromptPay QR Dialog ---
+  function openPromptPayQrDialog(transfer, rawPromptPay, payload) {
+    if (typeof window.qrcode !== "function") {
+      showMessage("ไม่สามารถโหลดตัวสร้าง QR ได้ กรุณาตรวจสอบอินเทอร์เน็ต");
+      return;
+    }
+    state.activeQrTarget = {
+      name: transfer.toMember.name,
+      promptPay: rawPromptPay,
+      amount: transfer.amount
+    };
+    dom.ppQrReceiverName.textContent = `${transfer.fromMember.name} → ${transfer.toMember.name}`;
+    dom.ppQrReceiverId.textContent = `พร้อมเพย์ ${formatPromptPay(rawPromptPay)}`;
+    dom.ppQrAmount.textContent = `฿${formatAmountTwoDecimals(transfer.amount)}`;
+
+    const qr = window.qrcode(0, "M");
+    qr.addData(payload);
+    qr.make();
+
+    const canvas = dom.ppQrCanvas;
+    const ctx = canvas.getContext("2d");
+    const size = 260;
+    const margin = 12;
+    const count = qr.getModuleCount();
+    const cell = (size - margin * 2) / count;
+    canvas.width = size;
+    canvas.height = size;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = "#0F172A";
+    for (let r = 0; r < count; r++) {
+      for (let c = 0; c < count; c++) {
+        if (qr.isDark(r, c)) {
+          ctx.fillRect(
+            Math.floor(margin + c * cell),
+            Math.floor(margin + r * cell),
+            Math.ceil(cell),
+            Math.ceil(cell)
+          );
+        }
+      }
+    }
+    dom.dialogPromptPayQr.classList.remove("hidden");
+  }
+
+  function downloadPromptPayQrPng() {
+    if (!dom.ppQrCanvas || !state.activeQrTarget) return;
+    const { name, promptPay, amount } = state.activeQrTarget;
+    const out = document.createElement("canvas");
+    out.width = 420;
+    out.height = 540;
+    const ctx = out.getContext("2d");
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, out.width, out.height);
+
+    ctx.fillStyle = "#113566";
+    ctx.fillRect(0, 0, out.width, 76);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "700 26px 'Noto Sans Thai', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("PromptPay QR", out.width / 2, 38);
+
+    ctx.drawImage(dom.ppQrCanvas, (out.width - 280) / 2, 100, 280, 280);
+
+    ctx.fillStyle = "#0F172A";
+    ctx.font = "700 22px 'Noto Sans Thai', sans-serif";
+    ctx.fillText(name, out.width / 2, 412);
+    ctx.fillStyle = "#64748B";
+    ctx.font = "500 18px 'Noto Sans Thai', sans-serif";
+    ctx.fillText(formatPromptPay(promptPay), out.width / 2, 444);
+    ctx.fillStyle = "#4F46E5";
+    ctx.font = "700 30px 'Noto Sans Thai', sans-serif";
+    ctx.fillText(`฿${formatAmountTwoDecimals(amount)}`, out.width / 2, 488);
+
+    const link = document.createElement("a");
+    const safeName = name.replace(/[^\p{L}\p{N}_-]+/gu, "_") || "promptpay";
+    link.download = `QR_${safeName}_${amount.toFixed(2)}.png`;
+    link.href = out.toDataURL("image/png");
+    link.click();
+    showMessage("บันทึกรูป QR พร้อมเพย์แล้ว!");
+  }
+
+  // --- CSV Export (UTF-8 BOM for Thai Excel compatibility) ---
+  function csvCell(val) {
+    const s = String(val ?? "").replace(/"/g, '""');
+    return `"${s}"`;
+  }
+
+  function exportTripCsv() {
+    if (state.members.length === 0 && state.expenses.length === 0) {
+      showMessage("ยังไม่มีข้อมูลให้ส่งออก CSV");
+      return;
+    }
+    const memberMap = new Map(state.members.map((m) => [m.id, m]));
+    const rows = [];
+    rows.push(["ทริป", state.tripName]);
+    rows.push(["วันที่ส่งออก", formatThaiDate(Date.now())]);
+    rows.push([]);
+    rows.push([
+      "วันที่",
+      "หมวดหมู่",
+      "ชื่อรายการ",
+      "จำนวนเงิน (บาท)",
+      "คนจ่าย",
+      "ผู้ร่วมหาร",
+      "รูปแบบการหาร",
+      "ผู้บันทึกรายการ"
+    ]);
+
+    const sortedExp = [...state.expenses].sort(
+      (a, b) => (a.dateMillis || 0) - (b.dateMillis || 0)
+    );
+    sortedExp.forEach((e) => {
+      const cat = categoryStyleFor(e.title).label;
+      const payer = memberMap.get(e.payerId)?.name || "ไม่ทราบ";
+      const parts = (e.participantIds || [])
+        .map((id) => memberMap.get(id)?.name)
+        .filter(Boolean)
+        .join(", ");
+      const splitLabel =
+        e.splitMode === "exact"
+          ? "ระบุยอดบาท"
+          : e.splitMode === "shares"
+          ? "ระบุหุ้น/สัดส่วน"
+          : "ตามจำนวนคน";
+      rows.push([
+        formatThaiDate(e.dateMillis),
+        cat,
+        displayTitle(e.title),
+        Number(e.amount || 0).toFixed(2),
+        payer,
+        parts,
+        splitLabel,
+        e.createdByName || ""
+      ]);
+    });
+
+    rows.push([]);
+    rows.push(["สรุปยอดรายคน"]);
+    rows.push(["ชื่อ", "จำนวนคน", "จ่ายจริง (บาท)", "ส่วนที่ต้องหาร (บาท)", "คงเหลือสุทธิ (บาท)"]);
+    state.balances.forEach((b) => {
+      rows.push([
+        b.member.name,
+        b.member.headcount,
+        b.totalPaid.toFixed(2),
+        b.actualCost.toFixed(2),
+        b.netBalance.toFixed(2)
+      ]);
+    });
+
+    rows.push([]);
+    rows.push(["สรุปการโอนเงิน"]);
+    rows.push(["ผู้โอน", "ผู้รับ", "จำนวนเงิน (บาท)", "พร้อมเพย์", "สถานะ"]);
+    state.settlements.forEach((t) => {
+      const sk = settlementKeyFor(t.fromMember.id, t.toMember.id);
+      const isPaid = Boolean(state.settlementStatus[sk]?.paid);
+      rows.push([
+        t.fromMember.name,
+        t.toMember.name,
+        t.amount.toFixed(2),
+        t.toMember.promptPay || "",
+        isPaid ? "โอนแล้ว" : "ยังไม่โอน"
+      ]);
+    });
+
+    const csvText = "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+    const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const safeName =
+      state.tripName.replace(/[^\p{L}\p{N}_-]+/gu, "_").replace(/^_+|_+$/g, "") ||
+      "TripSummary";
+    link.href = url;
+    link.download = `${safeName}_${toIsoDateString(Date.now())}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showMessage("ส่งออกไฟล์ CSV เรียบร้อยแล้ว!");
   }
 
   // --- Friend Book Sheet ---
@@ -3475,6 +4449,7 @@
           };
           state.tripName = trip.tripName;
           state.members = trip.members;
+          state.settlementStatus = trip.settlementStatus || {};
           dom.tripNameInput.value = state.tripName;
           recalculateState();
           attachSharedTripListeners(trip.id);
@@ -3487,6 +4462,7 @@
           state.tripName = trip.tripName;
           state.members = trip.members;
           state.expenses = trip.expenses;
+          state.settlementStatus = trip.settlementStatus || {};
           dom.tripNameInput.value = state.tripName;
           recalculateState();
           showMessage(`📥 โหลดข้อมูล "${trip.tripName}" เพื่อแก้ไขเรียบร้อย`);
@@ -3534,7 +4510,14 @@
         settlements: state.settlements,
         totalAmount,
         totalHeadcount,
-        helpers: exporterHelpers
+        helpers: exporterHelpers,
+        options: {
+          showAllExpenses: Boolean(dom.optImgShowAllExpenses?.checked),
+          showRecorder: dom.optImgShowRecorder ? Boolean(dom.optImgShowRecorder.checked) : true,
+          showCategoryStats: dom.optImgShowCategoryStats
+            ? Boolean(dom.optImgShowCategoryStats.checked)
+            : true
+        }
       });
 
       state.latestSummaryCanvas = canvas;
@@ -3785,6 +4768,11 @@
       state.tripName = defaultTripName();
       state.members = [];
       state.expenses = [];
+      state.settlementStatus = {};
+      state.expenseSearch = "";
+      state.expenseFilter = "all";
+      if (dom.expenseSearchInput) dom.expenseSearchInput.value = "";
+      if (dom.btnClearExpenseSearch) dom.btnClearExpenseSearch.classList.add("hidden");
       dom.tripNameInput.value = state.tripName;
       dom.dialogNewTripConfirm.classList.add("hidden");
       recalculateState();
@@ -3933,7 +4921,10 @@
 
     // Expense Editor Sheet Controls
     dom.expenseTitleInput.addEventListener("input", validateExpenseSheetForm);
-    dom.expenseAmountInput.addEventListener("input", validateExpenseSheetForm);
+    dom.expenseAmountInput.addEventListener("input", () => {
+      updateCustomSplitSummaryOnly();
+      validateExpenseSheetForm();
+    });
     dom.expenseDateInput.addEventListener("click", () => {
       if (typeof dom.expenseDateInput.showPicker === "function") {
         try {
@@ -3948,15 +4939,182 @@
       dom.expenseDateDisplay.textContent = formatThaiDate(state.expenseFormDateMillis);
     });
     dom.btnSelectAllParticipants.addEventListener("click", () => {
+      if (getExpenseFormReadOnlyFlag()) return;
       state.expenseFormParticipants = new Set(state.members.map((m) => m.id));
       renderExpenseEditorParticipantChips();
+      renderCustomSplitSection();
       validateExpenseSheetForm();
     });
     dom.btnClearParticipants.addEventListener("click", () => {
+      if (getExpenseFormReadOnlyFlag()) return;
       state.expenseFormParticipants = new Set();
       renderExpenseEditorParticipantChips();
+      renderCustomSplitSection();
       validateExpenseSheetForm();
     });
+
+    // Split Mode Tabs
+    if (dom.expenseSplitModeTabs) {
+      dom.expenseSplitModeTabs.querySelectorAll(".split-mode-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (getExpenseFormReadOnlyFlag()) return;
+          const nextMode = btn.dataset.splitMode || "headcount";
+          state.expenseFormSplitMode = nextMode;
+          if (nextMode === "exact" || nextMode === "shares") {
+            const ids = Array.from(state.expenseFormParticipants);
+            const hasValues = ids.some((id) => Number(state.expenseFormSplitValues[id]) > 0);
+            if (!hasValues) distributeEvenlyInCustomSplit();
+          }
+          renderCustomSplitSection();
+          validateExpenseSheetForm();
+        });
+      });
+    }
+    if (dom.btnSplitEvenly) {
+      dom.btnSplitEvenly.addEventListener("click", distributeEvenlyInCustomSplit);
+    }
+
+    // Expense Toolbar (Search / Sort)
+    if (dom.expenseSearchInput) {
+      dom.expenseSearchInput.addEventListener("input", () => {
+        state.expenseSearch = dom.expenseSearchInput.value;
+        dom.btnClearExpenseSearch?.classList.toggle("hidden", !state.expenseSearch);
+        renderExpensesSection();
+      });
+    }
+    if (dom.btnClearExpenseSearch) {
+      dom.btnClearExpenseSearch.addEventListener("click", () => {
+        state.expenseSearch = "";
+        dom.expenseSearchInput.value = "";
+        dom.btnClearExpenseSearch.classList.add("hidden");
+        renderExpensesSection();
+      });
+    }
+    if (dom.expenseSortSelect) {
+      dom.expenseSortSelect.addEventListener("change", () => {
+        state.expenseSort = dom.expenseSortSelect.value || "date_desc";
+        renderExpensesSection();
+      });
+    }
+
+    // Delete Expense Confirm Dialog
+    if (dom.btnCancelDeleteExp) {
+      dom.btnCancelDeleteExp.addEventListener("click", () => {
+        state.pendingDeleteExpenseId = null;
+        dom.dialogDeleteExpenseConfirm.classList.add("hidden");
+      });
+    }
+    if (dom.btnConfirmDeleteExp) {
+      dom.btnConfirmDeleteExp.addEventListener("click", () => {
+        const targetId = state.pendingDeleteExpenseId;
+        state.pendingDeleteExpenseId = null;
+        dom.dialogDeleteExpenseConfirm.classList.add("hidden");
+        dom.sheetExpenseEditor.classList.add("hidden");
+        if (targetId) removeExpense(targetId);
+      });
+    }
+
+    // PromptPay QR Dialog Controls
+    if (dom.btnClosePpQr) {
+      dom.btnClosePpQr.addEventListener("click", () => {
+        dom.dialogPromptPayQr.classList.add("hidden");
+      });
+    }
+    if (dom.btnCopyFromQr) {
+      dom.btnCopyFromQr.addEventListener("click", () => {
+        const pp = state.activeQrTarget?.promptPay;
+        if (pp) copyTextToClipboard(pp, `คัดลอกพร้อมเพย์ ${pp} แล้ว`);
+      });
+    }
+    if (dom.btnDownloadQrPng) {
+      dom.btnDownloadQrPng.addEventListener("click", downloadPromptPayQrPng);
+    }
+
+    // Settlement Transfer Slip Upload
+    if (dom.settlementSlipInput) {
+      dom.settlementSlipInput.addEventListener("change", async (ev) => {
+        const file = ev.target.files?.[0];
+        const sKey = state.activeSlipSettlementKey;
+        state.activeSlipSettlementKey = null;
+        dom.settlementSlipInput.value = "";
+        if (!file || !sKey) return;
+        if (!file.type.startsWith("image/")) {
+          showMessage("กรุณาเลือกไฟล์รูปภาพเท่านั้น");
+          return;
+        }
+        try {
+          let slipUrl = await compressImageFileToDataUrl(file);
+          if (state.currentUser && storage) {
+            try {
+              const fileName = `slip_${sKey}_${Date.now()}.jpg`;
+              const storagePath = isSharedTripActive()
+                ? `receipts/sharedTrips/${state.sharedTripId}/${fileName}`
+                : `receipts/${state.currentUser.uid}/${fileName}`;
+              const ref = storage.ref().child(storagePath);
+              const uploadTask = ref.putString(slipUrl, "data_url").then(() => ref.getDownloadURL());
+              const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3500));
+              slipUrl = await Promise.race([uploadTask, timeout]);
+            } catch (_) {
+              // fallback to compressed data url
+            }
+          }
+          const prev = state.settlementStatus[sKey] || {};
+          const me = getCurrentUserMeta();
+          const updatedStatus = {
+            ...state.settlementStatus,
+            [sKey]: {
+              ...prev,
+              paid: true,
+              paidAtMs: Date.now(),
+              slipUrl,
+              updatedByName: me.name || ""
+            }
+          };
+          state.settlementStatus = updatedStatus;
+          saveActiveDraft();
+          renderSettlementsSection();
+          if (isSharedTripActive()) {
+            syncSharedTripMetaFields({ settlementStatus: updatedStatus }).catch((err) => {
+              showMessage(`ซิงค์สลิปการโอนไม่สำเร็จ: ${err.message}`);
+            });
+          }
+          showMessage("✅ แนบสลิปและทำเครื่องหมายโอนแล้วเรียบร้อย!");
+        } catch (_) {
+          showMessage("ไม่สามารถอ่านไฟล์รูปภาพนี้ได้");
+        }
+      });
+    }
+
+    // Summary Image Option Checkboxes (live re-render)
+    [dom.optImgShowAllExpenses, dom.optImgShowRecorder, dom.optImgShowCategoryStats].forEach(
+      (chk) => {
+        if (!chk) return;
+        chk.addEventListener("change", () => {
+          if (!dom.sheetImagePreview.classList.contains("hidden")) {
+            openSummaryImagePreviewSheet();
+          }
+        });
+      }
+    );
+
+    // Export CSV
+    if (dom.btnExportCsv) {
+      dom.btnExportCsv.addEventListener("click", exportTripCsv);
+    }
+
+    // Snackbar Undo Button
+    if (dom.snackbarUndoBtn) {
+      dom.snackbarUndoBtn.addEventListener("click", () => {
+        if (typeof snackbarActionHandler === "function") {
+          const fn = snackbarActionHandler;
+          snackbarActionHandler = null;
+          if (snackbarTimer) clearTimeout(snackbarTimer);
+          dom.snackbar.classList.remove("visible", "has-action");
+          dom.snackbarUndoBtn.classList.add("hidden");
+          fn();
+        }
+      });
+    }
     dom.btnAttachReceipt.addEventListener("click", () => {
       dom.expenseReceiptInput.click();
     });
@@ -3985,8 +5143,7 @@
     dom.btnUpdateEditingExpense.addEventListener("click", saveExpenseFromSheet);
     dom.btnDeleteEditingExpense.addEventListener("click", () => {
       if (state.editingExpenseId) {
-        removeExpense(state.editingExpenseId);
-        dom.sheetExpenseEditor.classList.add("hidden");
+        requestDeleteExpense(state.editingExpenseId);
       }
     });
 

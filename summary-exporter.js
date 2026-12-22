@@ -224,8 +224,12 @@
     settlements,
     totalAmount,
     totalHeadcount,
-    helpers
+    helpers,
+    options = {}
   }) {
+    const showAllExpenses = Boolean(options.showAllExpenses);
+    const showRecorder = options.showRecorder !== false;
+    const showCategoryStats = options.showCategoryStats !== false;
     if (document.fonts && document.fonts.ready) {
       try {
         await document.fonts.ready;
@@ -323,11 +327,43 @@
       };
     });
 
-    // Measure Expenses
+    // Measure Category Breakdown
+    const catStats =
+      showCategoryStats && totalAmount > 0 && typeof helpers.computeCategoryStats === "function"
+        ? helpers.computeCategoryStats(expenses)
+        : [];
+    let catSectionHeight = 0;
+    let catPillRows = [];
+    if (catStats.length > 0) {
+      const catPillFont = makeFont(600, 26);
+      mCtx.font = catPillFont;
+      let curRow = [];
+      let rowW = 0;
+      catStats.forEach((cat) => {
+        const text = `${cat.emoji} ${cat.label} ${Math.round(cat.percent)}%`;
+        const w = mCtx.measureText(text).width + 38;
+        if (curRow.length > 0 && rowW + 12 + w > CONTENT_WIDTH) {
+          catPillRows.push(curRow);
+          curRow = [];
+          rowW = 0;
+        }
+        curRow.push({ ...cat, text, width: w });
+        rowW += (curRow.length > 1 ? 12 : 0) + w;
+      });
+      if (curRow.length > 0) catPillRows.push(curRow);
+      catSectionHeight = 2 + 34 + 50 + 18 + 20 + 18 + catPillRows.length * 46 + Math.max(0, catPillRows.length - 1) * 10 + 24;
+    }
+
+    // Measure Expenses (sorted chronologically by dateMillis)
     const memberMap = new Map(members.map((m) => [m.id, m]));
     const expTitleFont = makeFont(500, 34);
     const expAmtFont = makeFont(700, 34);
-    const visibleExpenses = expenses.slice(0, MAX_EXPENSE_ROWS);
+    const sortedExpenses = [...expenses].sort(
+      (a, b) => (a.dateMillis || a.createdAtMs || 0) - (b.dateMillis || b.createdAtMs || 0)
+    );
+    const visibleExpenses = showAllExpenses
+      ? sortedExpenses
+      : sortedExpenses.slice(0, MAX_EXPENSE_ROWS);
 
     const expenseLayouts = visibleExpenses.map((exp) => {
       const amtText = `฿${helpers.formatAmount(exp.amount)}`;
@@ -352,13 +388,23 @@
               .join(", ");
       const rawDateMs = exp.dateMillis || exp.createdAtMs;
       const dateText = rawDateMs ? helpers.formatThaiDate(rawDateMs) : "";
+      const splitBadge =
+        exp.splitMode === "exact"
+          ? " · ระบุยอด"
+          : exp.splitMode === "shares"
+          ? " · ตามหุ้น"
+          : "";
       const subText = dateText
-        ? `${dateText} · ${payerName} จ่าย · หาร ${partLabel}`
-        : `${payerName} จ่าย · หาร ${partLabel}`;
-      const rowH = Math.max(tLayout.height + 6 + 32, 68) + 20;
+        ? `${dateText} · ${payerName} จ่าย · หาร ${partLabel}${splitBadge}`
+        : `${payerName} จ่าย · หาร ${partLabel}${splitBadge}`;
+      const recorderText =
+        showRecorder && exp.createdByName ? `บันทึกโดย: ${exp.createdByName}` : "";
+      const recorderH = recorderText ? 34 : 0;
+      const rowH = Math.max(tLayout.height + 6 + 32 + recorderH, 68) + 20;
       return {
         titleLayout: tLayout,
         subText,
+        recorderText,
         amountText: amtText,
         payerMember,
         dotColor: helpers.categoryStyleFor(exp.title).color,
@@ -384,10 +430,14 @@
       y += 24;
     }
 
+    if (catSectionHeight > 0) {
+      y += catSectionHeight;
+    }
+
     if (expenseLayouts.length > 0) {
       y += 2 + 34 + 50 + 16;
       y += expenseLayouts.reduce((acc, r) => acc + r.height, 0);
-      if (expenses.length > MAX_EXPENSE_ROWS) {
+      if (!showAllExpenses && expenses.length > MAX_EXPENSE_ROWS) {
         y += 46;
       }
       y += 20;
@@ -491,6 +541,57 @@
       curY += 24;
     }
 
+    // 3.5 Category Stats Section
+    if (catStats.length > 0) {
+      drawDivider(ctx, curY, "#E2E8F0");
+      curY += 2 + 34;
+      curY = drawSectionHeader(ctx, {
+        y: curY,
+        accentColor: "#14B8A6",
+        title: "สัดส่วนตามหมวดหมู่",
+        rightBadge: `${catStats.length} หมวด`,
+        rightBadgeBg: "#CCFBF1",
+        rightBadgeFg: "#0F766E"
+      });
+      curY += 18;
+
+      // Stacked bar
+      ctx.save();
+      roundRectPath(ctx, CONTENT_LEFT, curY, CONTENT_WIDTH, 20, 10);
+      ctx.clip();
+      let bx = CONTENT_LEFT;
+      catStats.forEach((cat, idx) => {
+        const segW =
+          idx === catStats.length - 1
+            ? Math.max(4, CONTENT_RIGHT - bx)
+            : Math.max(6, (cat.amount / totalAmount) * CONTENT_WIDTH);
+        ctx.fillStyle = cat.color;
+        ctx.fillRect(bx, curY, segW, 20);
+        bx += segW;
+      });
+      ctx.restore();
+      curY += 20 + 18;
+
+      // Legend pills
+      const pillFont = makeFont(600, 26);
+      catPillRows.forEach((pillRow) => {
+        let px = CONTENT_LEFT;
+        pillRow.forEach((item) => {
+          fillRoundRect(ctx, px, curY, item.width, 42, 21, `${item.color}1F`);
+          ctx.save();
+          ctx.font = pillFont;
+          ctx.fillStyle = "#1E293B";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(item.text, px + 19, curY + 21);
+          ctx.restore();
+          px += item.width + 12;
+        });
+        curY += 46 + 10;
+      });
+      curY += 14;
+    }
+
     // 4. Expenses Section
     if (expenseLayouts.length > 0) {
       drawDivider(ctx, curY, "#E2E8F0");
@@ -505,12 +606,13 @@
 
       expenseLayouts.forEach((row, idx) => {
         const isLast =
-          idx === expenseLayouts.length - 1 && expenses.length <= MAX_EXPENSE_ROWS;
+          idx === expenseLayouts.length - 1 &&
+          (showAllExpenses || expenses.length <= MAX_EXPENSE_ROWS);
         drawExpenseRow(ctx, row, curY, isLast, helpers, avatarImageMap);
         curY += row.height;
       });
 
-      if (expenses.length > MAX_EXPENSE_ROWS) {
+      if (!showAllExpenses && expenses.length > MAX_EXPENSE_ROWS) {
         ctx.save();
         ctx.font = makeFont(500, 30);
         ctx.fillStyle = "#64748B";
@@ -818,6 +920,19 @@
     ctx.textBaseline = "top";
     ctx.fillText(clippedSub, textX, y + topPad + row.titleLayout.height + 6);
     ctx.restore();
+
+    if (row.recorderText) {
+      const recFont = makeFont(500, 24);
+      const maxRecW = Math.max(120, CONTENT_RIGHT - amtW - 20 - textX);
+      const clippedRec = ellipsizeText(ctx, row.recorderText, maxRecW, recFont);
+      ctx.save();
+      ctx.font = recFont;
+      ctx.fillStyle = "#94A3B8";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(clippedRec, textX, y + topPad + row.titleLayout.height + 40);
+      ctx.restore();
+    }
 
     if (!isLast) {
       drawDivider(ctx, y + row.height - 1, "#F1F5F9");

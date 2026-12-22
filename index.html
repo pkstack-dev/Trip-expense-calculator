@@ -25,7 +25,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=20261222_2" />
 </head>
 <body>
   <div class="app-shell">
@@ -203,6 +203,29 @@
           <button type="button" id="btnSectionAddExpense" class="btn-text hidden">+ เพิ่มรายการ</button>
         </div>
 
+        <!-- Expense Search / Sort / Filter Toolbar -->
+        <div id="expensesToolbar" class="expenses-toolbar hidden">
+          <div class="expenses-toolbar-top">
+            <div class="expense-search-wrap">
+              <span class="material-symbols-rounded">search</span>
+              <input type="text" id="expenseSearchInput" placeholder="ค้นหารายการ, คนจ่าย, ผู้บันทึก..." autocomplete="off" />
+              <button type="button" id="btnClearExpenseSearch" class="search-clear-btn hidden" aria-label="ล้างคำค้นหา">
+                <span class="material-symbols-rounded">close</span>
+              </button>
+            </div>
+            <select id="expenseSortSelect" class="expense-sort-select" aria-label="เรียงลำดับรายการ">
+              <option value="date_desc">วันที่ใหม่ → เก่า</option>
+              <option value="date_asc">วันที่เก่า → ใหม่</option>
+              <option value="amount_desc">ยอดมาก → น้อย</option>
+              <option value="amount_asc">ยอดน้อย → มาก</option>
+            </select>
+          </div>
+          <div id="expenseFilterChips" class="expense-filter-chips"></div>
+          <div id="expenseFilterEmpty" class="expense-filter-empty hidden">
+            ไม่พบรายการที่ตรงกับตัวกรอง
+          </div>
+        </div>
+
         <div id="expensesEmptyState">
           <div class="empty-state">
             <div class="empty-emoji-circle">🧾</div>
@@ -253,6 +276,19 @@
         <div id="settlementsList" class="settlements-list hidden"></div>
       </section>
 
+      <!-- 4.5 CATEGORY STATS CARD -->
+      <section class="app-card hidden" id="categoryStatsCard" aria-label="สถิติแยกตามหมวดหมู่">
+        <div class="section-header">
+          <div class="section-header-text">
+            <h2 class="section-title">สถิติแยกตามหมวดหมู่</h2>
+            <p class="section-subtitle" id="categoryStatsSubtitle">ดูว่าทริปนี้ใช้เงินกับอะไรมากที่สุด</p>
+          </div>
+          <span class="hero-pill category-top-pill hidden" id="categoryTopPill"></span>
+        </div>
+        <div id="categoryStackedBar" class="category-stacked-bar"></div>
+        <div id="categoryStatsList" class="category-stats-list"></div>
+      </section>
+
       <!-- 5. SHARE & EXPORT CARD -->
       <section class="app-card" id="exportCard" aria-label="แชร์สรุปและบันทึก">
         <div class="section-header">
@@ -277,6 +313,11 @@
             <span>แชร์ข้อความ</span>
           </button>
         </div>
+
+        <button type="button" id="btnExportCsv" class="btn btn-outlined btn-block">
+          <span class="material-symbols-rounded">table_view</span>
+          <span>ส่งออกไฟล์ CSV (เปิดใน Excel ได้)</span>
+        </button>
 
         <button type="button" id="btnOpenShareTripSheet" class="btn btn-tonal btn-block">
           <span class="material-symbols-rounded">group_add</span>
@@ -521,7 +562,7 @@
           <div id="expensePayerChips" class="payer-chips-scroll"></div>
         </div>
 
-        <!-- Participants Selection -->
+        <!-- Participants Selection & Split Mode -->
         <div class="selector-section">
           <div class="selector-header-row">
             <div class="selector-label" id="expenseParticipantsLabel">ใครร่วมหารบ้าง? (0/0)</div>
@@ -530,7 +571,23 @@
               <button type="button" id="btnClearParticipants" class="btn-text-sm">ล้าง</button>
             </div>
           </div>
+
+          <div class="split-mode-tabs" id="expenseSplitModeTabs" role="tablist" aria-label="รูปแบบการหาร">
+            <button type="button" class="split-mode-tab active" data-split-mode="headcount" role="tab">ตามจำนวนคน</button>
+            <button type="button" class="split-mode-tab" data-split-mode="exact" role="tab">ระบุยอดบาท</button>
+            <button type="button" class="split-mode-tab" data-split-mode="shares" role="tab">ระบุหุ้น/สัดส่วน</button>
+          </div>
+
           <div id="expenseParticipantChips" class="chips-flow"></div>
+
+          <div id="expenseCustomSplitBox" class="custom-split-box hidden">
+            <div class="custom-split-header">
+              <span id="customSplitHelpText" class="custom-split-help">กรอกยอดเงินของแต่ละคนให้ครบยอดรวมบิล</span>
+              <button type="button" id="btnSplitEvenly" class="btn-text-sm">แบ่งเท่าๆ กัน</button>
+            </div>
+            <div id="customSplitInputsList" class="custom-split-list"></div>
+            <div id="customSplitSummary" class="custom-split-summary"></div>
+          </div>
         </div>
 
         <!-- Receipt Attachment -->
@@ -577,6 +634,21 @@
         <div class="sheet-header">
           <h3 id="imgPreviewTitle" class="sheet-title">สรุปค่าใช้จ่ายแบบรูปภาพ</h3>
           <p class="sheet-subtitle">พร้อมส่งเข้า LINE หรือบันทึกลงเครื่อง</p>
+        </div>
+
+        <div class="summary-img-options">
+          <label class="option-chip">
+            <input type="checkbox" id="optImgShowAllExpenses" />
+            <span>แสดงครบทุกรายการ</span>
+          </label>
+          <label class="option-chip">
+            <input type="checkbox" id="optImgShowRecorder" checked />
+            <span>แสดงชื่อผู้บันทึก</span>
+          </label>
+          <label class="option-chip">
+            <input type="checkbox" id="optImgShowCategoryStats" checked />
+            <span>แสดงสรุปหมวดหมู่</span>
+          </label>
         </div>
 
         <div class="image-preview-container" id="imagePreviewContainer">
@@ -831,11 +903,62 @@
     </div>
   </div>
 
+  <!-- 11. Delete Expense Confirm Dialog -->
+  <div id="dialogDeleteExpenseConfirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deleteExpTitle">
+    <div class="alert-dialog">
+      <h3 id="deleteExpTitle" class="dialog-title">ยืนยันการลบรายการ?</h3>
+      <p id="deleteExpText" class="dialog-text">ต้องการลบรายการค่าใช้จ่ายนี้หรือไม่? (หลังลบสามารถกด "เลิกทำ" ได้ทันที)</p>
+      <div class="dialog-actions">
+        <button type="button" id="btnCancelDeleteExp" class="btn-text">ยกเลิก</button>
+        <button type="button" id="btnConfirmDeleteExp" class="btn btn-danger-solid">ลบรายการ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 12. PromptPay QR Dialog -->
+  <div id="dialogPromptPayQr" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ppQrTitle">
+    <div class="alert-dialog pp-qr-dialog">
+      <div class="pp-qr-header">
+        <div class="pp-qr-badge">PromptPay</div>
+        <h3 id="ppQrTitle" class="dialog-title">สแกนจ่ายพร้อมเพย์</h3>
+      </div>
+      <div class="pp-qr-receiver">
+        <div id="ppQrReceiverName" class="pp-qr-name">-</div>
+        <div id="ppQrReceiverId" class="pp-qr-id">-</div>
+        <div id="ppQrAmount" class="pp-qr-amount">฿0.00</div>
+      </div>
+      <div class="pp-qr-canvas-wrap">
+        <canvas id="ppQrCanvas" width="260" height="260" aria-label="QR Code พร้อมเพย์"></canvas>
+      </div>
+      <div class="pp-qr-hint" id="ppQrHint">เปิดแอปธนาคารแล้วสแกน QR นี้ ยอดเงินจะถูกกรอกให้อัตโนมัติ</div>
+      <div class="sheet-actions-row">
+        <button type="button" id="btnCopyFromQr" class="btn btn-outlined btn-flex">
+          <span class="material-symbols-rounded">content_copy</span>
+          <span>คัดลอกเบอร์</span>
+        </button>
+        <button type="button" id="btnDownloadQrPng" class="btn btn-primary btn-flex">
+          <span class="material-symbols-rounded">download</span>
+          <span>บันทึกรูป QR</span>
+        </button>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="btnClosePpQr" class="btn-text">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden file input for Settlement Transfer Slip -->
+  <input type="file" id="settlementSlipInput" accept="image/*" class="hidden" />
+
   <!-- SNACKBAR / TOAST -->
-  <div id="snackbar" class="snackbar" role="status" aria-live="polite"></div>
+  <div id="snackbar" class="snackbar" role="status" aria-live="polite">
+    <span id="snackbarText"></span>
+    <button type="button" id="snackbarUndoBtn" class="snackbar-action hidden">เลิกทำ</button>
+  </div>
 
   <!-- SCRIPTS -->
-  <script src="./summary-exporter.js"></script>
-  <script src="./app.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script src="./summary-exporter.js?v=20261222_2"></script>
+  <script src="./app.js?v=20261222_2"></script>
 </body>
 </html>
