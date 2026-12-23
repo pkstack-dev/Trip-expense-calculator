@@ -19,10 +19,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,1,0" rel="stylesheet" />
 
-  <!-- Firebase SDKs (Auth for account pill matching Home / Trip pages) -->
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-
   <script>
     (function () {
       try {
@@ -38,7 +34,7 @@
     })();
   </script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261223_18" />
+  <link rel="stylesheet" href="./styles.css?v=20261224_1" />
 </head>
 <body>
   <div class="app-shell guide-shell">
@@ -51,7 +47,7 @@
       </div>
       <div class="home-hero-content">
         <div class="hero-topbar">
-          <a href="./index.html" class="hero-icon-btn hero-back-btn" title="กลับหน้าแรก" data-en-title="Back to Home" aria-label="กลับหน้าแรก" data-en-aria="Back to Home">
+          <a href="./" class="hero-icon-btn hero-back-btn" title="กลับหน้าแรก" data-en-title="Back to Home" aria-label="กลับหน้าแรก" data-en-aria="Back to Home">
             <span class="material-symbols-rounded">arrow_back</span>
           </a>
           <h1 class="brand-title home-brand-title" data-en="User Guide">วิธีใช้งาน</h1>
@@ -62,37 +58,10 @@
             <span class="material-symbols-rounded" id="guideThemeIcon">dark_mode</span>
           </button>
 
-          <div class="profile-container" id="guideProfileContainer">
-            <button type="button" id="btnGuideSignIn" class="home-guest-pill">
-              <span class="material-symbols-rounded">person_outline</span>
-              <span data-en="Guest · Sign in">Guest · เข้าสู่ระบบ</span>
-            </button>
-
-            <div id="guideUserProfileWrap" class="user-profile-wrap hidden">
-              <button type="button" id="btnGuideProfileAvatar" class="home-cloud-pill" aria-label="โปรไฟล์ผู้ใช้ Cloud" data-en-aria="Cloud user profile">
-                <img id="guideUserAvatarImg" class="home-cloud-avatar hidden" alt="โปรไฟล์" referrerpolicy="no-referrer" />
-                <div id="guideUserAvatarFallback" class="avatar-circle home-cloud-avatar-fallback"></div>
-                <div class="home-cloud-meta">
-                  <span class="home-cloud-title">Cloud</span>
-                  <span class="home-cloud-sub">
-                    <span class="material-symbols-rounded">cloud_done</span>
-                    <span data-en="Synced">ซิงค์แล้ว</span>
-                  </span>
-                </div>
-              </button>
-              <div id="guideProfileDropdown" class="profile-dropdown hidden">
-                <div class="profile-dropdown-info">
-                  <div id="guideUserDisplayName" class="profile-name">ผู้ใช้</div>
-                  <div id="guideUserEmail" class="profile-email"></div>
-                </div>
-                <div class="dropdown-divider"></div>
-                <button type="button" id="btnGuideSignOut" class="dropdown-item">
-                  <span class="material-symbols-rounded">logout</span>
-                  <span data-en="Sign out">ออกจากระบบ</span>
-                </button>
-              </div>
-            </div>
-          </div>
+          <a href="./" class="home-guest-pill" aria-label="เปิดแอปหารค่าทริป" data-en-aria="Open Trip Split app">
+            <span class="material-symbols-rounded">home</span>
+            <span data-en="Open App">เปิดแอป</span>
+          </a>
         </div>
 
         <div class="home-greeting">
@@ -395,7 +364,7 @@
           <h3 data-en="Ready to split your trip expenses?">พร้อมเริ่มหารค่าทริปแล้วใช่ไหม?</h3>
           <p data-en="Head back to the app to create a new trip or manage your latest one.">กลับไปที่แอปเพื่อสร้างทริปใหม่หรือจัดการทริปล่าสุดของคุณได้เลย</p>
         </div>
-        <a href="./index.html" class="btn btn-primary btn-block btn-lg guide-cta-btn">
+        <a href="./" class="btn btn-primary btn-block btn-lg guide-cta-btn">
           <span class="material-symbols-rounded">arrow_back</span>
           <span data-en="Back to Trip Expense Calculator">กลับไปหน้าแอปหารค่าทริป</span>
         </a>
@@ -403,25 +372,13 @@
     </main>
   </div>
 
-  <!-- SNACKBAR / TOAST -->
-  <div id="snackbar" class="snackbar" role="status" aria-live="polite">
-    <span id="snackbarText"></span>
-  </div>
-
   <script src="./i18n.js?v=20261223_1"></script>
   <script>
     (function () {
-      var tr = function (th, en) {
-        return window.TripI18n ? window.TripI18n.tr(th, en) : th;
-      };
-
       var btnTheme = document.getElementById("btnGuideToggleTheme");
       var btnLang = document.getElementById("btnGuideToggleLang");
       var iconTheme = document.getElementById("guideThemeIcon");
       var metaTheme = document.getElementById("metaThemeColor");
-      var snackbar = document.getElementById("snackbar");
-      var snackbarText = document.getElementById("snackbarText");
-      var snackbarTimer = null;
 
       if (window.TripI18n) {
         window.TripI18n.applyDomTranslations(document);
@@ -433,16 +390,6 @@
             window.TripI18n.toggleLang();
           }
         });
-      }
-
-      function showMessage(msg) {
-        if (!snackbar || !snackbarText) return;
-        snackbarText.textContent = msg;
-        snackbar.classList.add("show");
-        if (snackbarTimer) clearTimeout(snackbarTimer);
-        snackbarTimer = setTimeout(function () {
-          snackbar.classList.remove("show");
-        }, 3200);
       }
 
       function isDarkMode() {
@@ -470,173 +417,6 @@
             localStorage.setItem("trip_expense_dark_mode", String(nextDark));
           } catch (e) {}
           syncThemeUI();
-        });
-      }
-
-      // Firebase Auth Account Pill (matching index.html & app.js)
-      var AVATAR_PALETTE = [
-        "#6366F1", "#8B5CF6", "#14B8A6", "#F59E0B",
-        "#F43F5E", "#0EA5E9", "#10B981", "#D946EF",
-        "#F97316"
-      ];
-
-      function avatarColorFor(name) {
-        var s = String(name || "").trim().toLowerCase();
-        var h = 0;
-        for (var i = 0; i < s.length; i++) {
-          h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
-        }
-        return AVATAR_PALETTE[(h & 0x7fffffff) % AVATAR_PALETTE.length];
-      }
-
-      function initialOf(name) {
-        var trimmed = String(name || "").trim();
-        var chars = Array.from(trimmed);
-        for (var i = 0; i < chars.length; i++) {
-          var ch = chars[i];
-          var code = ch.charCodeAt(0);
-          if (!/\s/.test(ch) && (code < 0x0e40 || code > 0x0e44)) {
-            return ch.toUpperCase();
-          }
-        }
-        return chars.length ? chars[0].toUpperCase() : "?";
-      }
-
-      var btnSignIn = document.getElementById("btnGuideSignIn");
-      var userProfileWrap = document.getElementById("guideUserProfileWrap");
-      var btnProfileAvatar = document.getElementById("btnGuideProfileAvatar");
-      var userAvatarImg = document.getElementById("guideUserAvatarImg");
-      var userAvatarFallback = document.getElementById("guideUserAvatarFallback");
-      var profileDropdown = document.getElementById("guideProfileDropdown");
-      var userDisplayName = document.getElementById("guideUserDisplayName");
-      var userEmail = document.getElementById("guideUserEmail");
-      var btnSignOut = document.getElementById("btnGuideSignOut");
-      var auth = null;
-      var currentAuthUser = null;
-
-      function renderProfileHeader(user) {
-        currentAuthUser = user || null;
-        if (userAvatarImg) {
-          userAvatarImg.setAttribute("alt", tr("โปรไฟล์", "Profile"));
-        }
-        if (!user) {
-          if (btnSignIn) btnSignIn.classList.remove("hidden");
-          if (userProfileWrap) userProfileWrap.classList.add("hidden");
-          if (profileDropdown) profileDropdown.classList.add("hidden");
-          if (userDisplayName) userDisplayName.textContent = tr("ผู้ใช้", "User");
-          return;
-        }
-        if (btnSignIn) btnSignIn.classList.add("hidden");
-        if (userProfileWrap) userProfileWrap.classList.remove("hidden");
-        var displayName = user.displayName || user.email || tr("ผู้ใช้", "User");
-        if (userDisplayName) userDisplayName.textContent = displayName;
-        if (userEmail) userEmail.textContent = user.email || "";
-
-        if (user.photoURL && userAvatarImg && userAvatarFallback) {
-          userAvatarImg.src = user.photoURL;
-          userAvatarImg.classList.remove("hidden");
-          userAvatarFallback.classList.add("hidden");
-          userAvatarImg.onerror = function () {
-            userAvatarImg.classList.add("hidden");
-            userAvatarFallback.classList.remove("hidden");
-            var color = avatarColorFor(displayName);
-            userAvatarFallback.style.background = "linear-gradient(135deg, " + color + " 0%, " + color + "B8 100%)";
-            userAvatarFallback.textContent = initialOf(displayName);
-          };
-        } else if (userAvatarImg && userAvatarFallback) {
-          userAvatarImg.classList.add("hidden");
-          userAvatarFallback.classList.remove("hidden");
-          var color = avatarColorFor(displayName);
-          userAvatarFallback.style.background = "linear-gradient(135deg, " + color + " 0%, " + color + "B8 100%)";
-          userAvatarFallback.textContent = initialOf(displayName);
-        }
-      }
-
-      renderProfileHeader(null);
-
-      if (window.TripI18n && typeof window.TripI18n.onChange === "function") {
-        window.TripI18n.onChange(function () {
-          renderProfileHeader(currentAuthUser);
-        });
-      }
-
-      if (typeof window.firebase !== "undefined") {
-        try {
-          var firebaseConfig = {
-            apiKey: ["AIza", "SyCwvoRRmlGk6C", "-S2PbsZbkm2P5B2E98Hks"].join(""),
-            authDomain: "trip-expense-calculator-9261b.firebaseapp.com",
-            projectId: "trip-expense-calculator-9261b",
-            storageBucket: "trip-expense-calculator-9261b.firebasestorage.app",
-            messagingSenderId: "211000271288",
-            appId: "1:211000271288:web:e76cc31d65834a09db6f4d",
-            measurementId: "G-N4DE2DLX4W"
-          };
-          if (!window.firebase.apps.length) {
-            window.firebase.initializeApp(firebaseConfig);
-          }
-          auth = window.firebase.auth();
-          auth.onAuthStateChanged(function (user) {
-            renderProfileHeader(user);
-          });
-        } catch (err) {
-          console.warn("Firebase auth init error:", err);
-        }
-      }
-
-      if (btnSignIn) {
-        btnSignIn.addEventListener("click", async function () {
-          if (!auth || !window.firebase) {
-            showMessage(tr("ระบบ Cloud กำลังเตรียมความพร้อม กรุณาลองอีกครั้ง", "Cloud service is getting ready. Please try again."));
-            return;
-          }
-          var provider = new window.firebase.auth.GoogleAuthProvider();
-          provider.setCustomParameters({ prompt: "select_account" });
-          try {
-            await auth.signInWithPopup(provider);
-            showMessage(tr("เข้าสู่ระบบสำเร็จ!", "Signed in successfully!"));
-          } catch (err) {
-            if (err.code === "auth/popup-blocked") {
-              await auth.signInWithRedirect(provider);
-            } else if (
-              err.code === "auth/operation-not-supported-in-this-environment" ||
-              window.location.protocol === "file:"
-            ) {
-              showMessage(
-                tr(
-                  "เข้าสู่ระบบด้วย Google ต้องเปิดผ่านลิงก์เว็บ (เช่น GitHub Pages) ไม่สามารถเปิดผ่าน file:// ได้โดยตรง",
-                  "Google Sign-In requires a web URL (such as GitHub Pages) and cannot run directly from file://."
-                )
-              );
-            } else if (err.code !== "auth/popup-closed-by-user") {
-              showMessage(tr("เข้าสู่ระบบไม่สำเร็จ: ", "Sign-in failed: ") + err.message);
-            }
-          }
-        });
-      }
-
-      if (btnProfileAvatar && profileDropdown) {
-        btnProfileAvatar.addEventListener("click", function (ev) {
-          ev.stopPropagation();
-          profileDropdown.classList.toggle("hidden");
-        });
-        document.addEventListener("click", function (ev) {
-          var container = document.getElementById("guideProfileContainer");
-          if (container && !container.contains(ev.target)) {
-            profileDropdown.classList.add("hidden");
-          }
-        });
-      }
-
-      if (btnSignOut) {
-        btnSignOut.addEventListener("click", async function () {
-          if (!auth) return;
-          try {
-            await auth.signOut();
-            renderProfileHeader(null);
-            showMessage(tr("ออกจากระบบเรียบร้อย", "Signed out successfully"));
-          } catch (err) {
-            showMessage(tr("ออกจากระบบไม่สำเร็จ", "Failed to sign out"));
-          }
         });
       }
 

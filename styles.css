@@ -3319,6 +3319,7 @@ button:disabled {
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
+  text-decoration: none;
   flex-shrink: 0;
   transition: transform 0.14s ease, filter 0.15s ease;
 }

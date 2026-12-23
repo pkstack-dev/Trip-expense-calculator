@@ -356,13 +356,13 @@
 
   const DEFAULT_EXPENSE_CATEGORIES = [
     { key: "food", emoji: "🍲", label: "อาหาร", color: "#F97316", placeholder: "เช่น ค่าอาหาร, กับแกล้ม, หมูกระทะ" },
-    { key: "drink", emoji: "🍻", label: "เครื่องดื่ม", color: "#F59E0B", placeholder: "เช่น เบียร์, น้ำแข็ง, โซดา" },
-    { key: "transport", emoji: "🚗", label: "เดินทาง/น้ำมัน", color: "#0EA5E9", placeholder: "เช่น ค่าน้ำมัน, ทางด่วน, ที่จอดรถ" },
-    { key: "lodging", emoji: "🏨", label: "ที่พัก", color: "#7C3AED", placeholder: "เช่น ค่าลานกางเต็นท์, โรงแรม, รีสอร์ท" },
-    { key: "cafe", emoji: "☕", label: "คาเฟ่/ของว่าง", color: "#B45309", placeholder: "เช่น กาแฟ, ชานม, ขนม" },
-    { key: "ticket", emoji: "🎫", label: "บัตร/กิจกรรม", color: "#F43F5E", placeholder: "เช่น ค่าเข้าอุทยาน, ดำน้ำ, ทัวร์" },
-    { key: "supplies", emoji: "🛒", label: "ของใช้ส่วนกลาง", color: "#14B8A6", placeholder: "เช่น ถ่าน, ทิชชู่, ถุงขยะ" },
-    { key: "other", emoji: "🧾", label: "อื่นๆ", color: "#4F46E5", placeholder: "เช่น ค่าใช้จ่ายเบ็ดเตล็ด" }
+    { key: "drink", emoji: "🍻", label: "เครื่องดื่ม", color: "#EAB308", placeholder: "เช่น เบียร์, น้ำแข็ง, โซดา" },
+    { key: "transport", emoji: "🚗", label: "เดินทาง/น้ำมัน", color: "#2563EB", placeholder: "เช่น ค่าน้ำมัน, ทางด่วน, ที่จอดรถ" },
+    { key: "lodging", emoji: "🏨", label: "ที่พัก", color: "#A855F7", placeholder: "เช่น ค่าลานกางเต็นท์, โรงแรม, รีสอร์ท" },
+    { key: "cafe", emoji: "☕", label: "คาเฟ่/ของว่าง", color: "#06B6D4", placeholder: "เช่น กาแฟ, ชานม, ขนม" },
+    { key: "ticket", emoji: "🎫", label: "บัตร/กิจกรรม", color: "#EF4444", placeholder: "เช่น ค่าเข้าอุทยาน, ดำน้ำ, ทัวร์" },
+    { key: "supplies", emoji: "🛒", label: "ของใช้ส่วนกลาง", color: "#22C55E", placeholder: "เช่น ถ่าน, ทิชชู่, ถุงขยะ" },
+    { key: "other", emoji: "🧾", label: "อื่นๆ", color: "#7C8EA6", placeholder: "เช่น ค่าใช้จ่ายเบ็ดเตล็ด" }
   ];
 
   const CATEGORY_BY_KEY = new Map(DEFAULT_EXPENSE_CATEGORIES.map((c) => [c.key, c]));
