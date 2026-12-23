@@ -1690,6 +1690,7 @@
       const payload = {
         tripName: finalTripName,
         date: new Date().toLocaleString("th-TH"),
+        updatedAtMs: Date.now(),
         updatedAt: window.firebase.firestore.FieldValue.serverTimestamp(),
         totalAmount,
         summaryText,
@@ -5704,11 +5705,15 @@
         sharedTripNameSyncTimer = null;
       }
       if (isSharedTripActive()) {
+        const currentRemote = state.sharedTrips.find((t) => t.id === state.sharedTripId);
+        if (currentRemote && currentRemote.tripName === trimmed) return;
         syncSharedTripMetaFields({ tripName: trimmed }).catch((err) => {
           console.warn("Sync trip name error:", err);
           showMessage(`ซิงค์ชื่อทริปไม่สำเร็จ: ${err.message}`);
         });
       } else if (state.tripId && state.currentUser) {
+        const currentRemote = state.cloudTrips.find((t) => t.id === state.tripId);
+        if (currentRemote && currentRemote.tripName === trimmed) return;
         saveTripToCloud({ silent: true });
       }
     }

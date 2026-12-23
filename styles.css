@@ -259,6 +259,16 @@ button:disabled {
   transition: background 0.18s ease, transform 0.12s ease;
 }
 
+.hero-icon-btn.hero-back-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+
+.hero-icon-btn.hero-back-btn .material-symbols-rounded {
+  font-size: 20px;
+}
+
 .hero-icon-btn:hover {
   background: rgba(255, 255, 255, 0.25);
 }
