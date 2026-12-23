@@ -25,7 +25,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261223_3" />
+  <link rel="stylesheet" href="./styles.css?v=20261223_5" />
 </head>
 <body>
   <div class="app-shell">
@@ -359,8 +359,8 @@
               <span>เพิ่มเพื่อน</span>
             </button>
             <button type="button" id="btnEmptyAddAllBook" class="btn btn-tonal btn-flex hidden">
-              <span class="material-symbols-rounded">group_add</span>
-              <span id="btnEmptyAddAllBookText">ดึงทั้งหมด (0)</span>
+              <span class="material-symbols-rounded">contacts</span>
+              <span id="btnEmptyAddAllBookText">ดึงจากสมุด (0)</span>
             </button>
           </div>
         </div>
@@ -599,10 +599,11 @@
           <div class="from-book-header">
             <div>
               <div class="from-book-title">จากสมุดเพื่อน</div>
-              <div class="from-book-sub">แตะชื่อเพื่อดึงเข้าทริปทันที</div>
+              <div class="from-book-sub">แตะดึงเป็นกลุ่ม หรือแตะชื่อเพื่อดึงทีละคน</div>
             </div>
             <button type="button" id="btnSheetAddAllBook" class="btn-text">เพิ่มทั้งหมด</button>
           </div>
+          <div id="addMemberGroupChips" class="group-chips-scroll hidden"></div>
           <div id="addMemberBookChips" class="chips-flow"></div>
         </div>
       </div>
@@ -858,7 +859,7 @@
       <div class="sheet-body">
         <div class="sheet-header">
           <h3 id="friendBookTitle" class="sheet-title">สมุดเพื่อน (0)</h3>
-          <p class="sheet-subtitle">บันทึกรายชื่อ รูปโปรไฟล์ และพร้อมเพย์ไว้ใช้ซ้ำในทริปถัดไป</p>
+          <p class="sheet-subtitle">บันทึกรายชื่อ รูปโปรไฟล์ พร้อมเพย์ และจัดกลุ่มเพื่อดึงเข้าทริปไวๆ</p>
         </div>
 
         <label class="app-textfield">
@@ -869,7 +870,25 @@
           </div>
         </label>
 
-        <div class="friend-book-add-row">
+        <div id="friendBookGroupChips" class="group-chips-scroll"></div>
+
+        <div id="friendBookActiveGroupBanner" class="friend-group-banner hidden">
+          <div class="friend-group-banner-top">
+            <div id="friendBookActiveGroupTitle" class="friend-group-banner-title">กลุ่ม</div>
+            <button type="button" id="btnRenameFriendGroup" class="icon-btn-sm icon-btn-edit" title="เปลี่ยนชื่อกลุ่ม">
+              <span class="material-symbols-rounded">edit</span>
+            </button>
+            <button type="button" id="btnDeleteFriendGroup" class="icon-btn-sm icon-btn-delete" title="ลบกลุ่ม">
+              <span class="material-symbols-rounded">delete</span>
+            </button>
+          </div>
+          <button type="button" id="btnPullActiveGroup" class="btn btn-primary btn-block">
+            <span class="material-symbols-rounded">group_add</span>
+            <span id="btnPullActiveGroupText">ดึงทั้งกลุ่มเข้าทริป</span>
+          </button>
+        </div>
+
+        <div id="friendBookAddRow" class="friend-book-add-row">
           <input type="file" id="friendBookAvatarInput" accept="image/*" class="hidden" />
           <button type="button" id="btnPickFriendBookAvatar" class="avatar-picker-btn avatar-picker-sm" title="เลือกรูปโปรไฟล์">
             <div id="friendBookAvatarPreview" class="avatar-circle avatar-md">?</div>
@@ -1144,6 +1163,50 @@
     </div>
   </div>
 
+  <!-- 14. Pull Friends From Book Sheet (All / Group / Individual Multi-Select) -->
+  <div id="sheetPullFriends" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pullFriendsTitle">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-body">
+        <div class="sheet-header">
+          <h3 id="pullFriendsTitle" class="sheet-title">ดึงรายชื่อเพื่อนจากสมุด</h3>
+          <p class="sheet-subtitle">เลือกดึงทั้งหมด ดึงจากกลุ่ม หรือติ๊กเลือกทีละคนได้เลย</p>
+        </div>
+
+        <button type="button" id="btnPullSheetAddAll" class="btn btn-tonal btn-block btn-lg">
+          <span class="material-symbols-rounded">group_add</span>
+          <span id="btnPullSheetAddAllText">ดึงทั้งหมด</span>
+        </button>
+
+        <div id="pullSheetGroupsSection" class="hidden">
+          <div class="pull-section-label">ดึงจากกลุ่ม</div>
+          <div id="pullSheetGroupsList" class="chips-flow"></div>
+        </div>
+
+        <div class="sheet-divider"></div>
+
+        <div class="pull-section-header">
+          <span class="pull-section-label">เลือกรายคน</span>
+          <button type="button" id="btnPullSheetClearSelected" class="btn-text hidden">ล้างที่เลือก</button>
+        </div>
+
+        <label id="pullSheetSearchWrap" class="app-textfield hidden">
+          <span class="material-symbols-rounded field-icon">search</span>
+          <div class="field-inner">
+            <span class="field-label">ค้นหาเพื่อน</span>
+            <input type="text" id="pullSheetSearch" placeholder="ชื่อ หรือ เบอร์พร้อมเพย์..." autocomplete="off" />
+          </div>
+        </label>
+
+        <div id="pullSheetFriendsList" class="sheet-scroll-list pull-friends-list"></div>
+
+        <button type="button" id="btnPullSheetConfirmSelected" class="btn btn-primary btn-block btn-lg" disabled>
+          เลือกเพื่อนด้านบนเพื่อเพิ่ม
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Hidden file input for Settlement Transfer Slip -->
   <input type="file" id="settlementSlipInput" accept="image/*" class="hidden" />
 
@@ -1156,6 +1219,6 @@
   <!-- SCRIPTS -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   <script src="./summary-exporter.js?v=20261222_4"></script>
-  <script src="./app.js?v=20261223_5"></script>
+  <script src="./app.js?v=20261223_7"></script>
 </body>
 </html>

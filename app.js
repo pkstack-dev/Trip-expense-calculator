@@ -172,6 +172,20 @@
                     renderFriendBookList();
                     renderAddMemberBookSection();
                   }
+                  if (Array.isArray(data.friendGroups)) {
+                    const cloudGroups = data.friendGroups
+                      .map((g) => ({
+                        id: g.id || generateId("fg_"),
+                        name: (g.name || "").trim(),
+                        memberIds: Array.isArray(g.memberIds) ? g.memberIds.filter((id) => typeof id === "string") : []
+                      }))
+                      .filter((g) => g.name !== "");
+                    state.friendGroups = cloudGroups;
+                    saveLocalFriendGroups(cloudGroups);
+                    renderMembersSection();
+                    renderFriendBookList();
+                    renderAddMemberBookSection();
+                  }
                 }
               },
               (err) => {
@@ -194,6 +208,7 @@
           state.sharedTrips = [];
           state.sharedTripMeta = null;
           state.friendBook = loadLocalFriendBook();
+          state.friendGroups = loadLocalFriendGroups();
           updateQuickActionCounts();
           renderSharedTripBanner();
           renderMembersSection();
@@ -777,6 +792,7 @@
   const STORAGE_KEYS = {
     FRIEND_BOOK: "trip_saved_friends",
     FRIEND_BOOK_ALT: "trip_expense_friend_book",
+    FRIEND_GROUPS: "trip_friend_groups",
     THEME: "trip_theme",
     DARK_MODE_ALT: "trip_expense_dark_mode",
     ACTIVE_DRAFT: "trip_expense_active_draft"
@@ -806,6 +822,29 @@
       const json = JSON.stringify(friends);
       localStorage.setItem(STORAGE_KEYS.FRIEND_BOOK, json);
       localStorage.setItem(STORAGE_KEYS.FRIEND_BOOK_ALT, json);
+    } catch (_) {}
+  }
+
+  function loadLocalFriendGroups() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.FRIEND_GROUPS);
+      const list = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(list)) return [];
+      return list
+        .map((g) => ({
+          id: g.id || generateId("fg_"),
+          name: (g.name || "").trim(),
+          memberIds: Array.isArray(g.memberIds) ? g.memberIds.filter((id) => typeof id === "string") : []
+        }))
+        .filter((g) => g.name !== "");
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveLocalFriendGroups(groups) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.FRIEND_GROUPS, JSON.stringify(groups));
     } catch (_) {}
   }
 
@@ -894,6 +933,9 @@
     draftUpdatedAtMs: Number(savedDraft?.updatedAtMs) || 0,
     showHomeView: true,
     friendBook: loadLocalFriendBook(),
+    friendGroups: loadLocalFriendGroups(),
+    selectedFriendGroupId: "",
+    selectedPullFriendIds: new Set(),
     balances: [],
     settlements: [],
     expenseSearch: "",
@@ -1039,6 +1081,16 @@
     btnEmptyAddMember: document.getElementById("btnEmptyAddMember"),
     btnEmptyAddAllBook: document.getElementById("btnEmptyAddAllBook"),
     btnEmptyAddAllBookText: document.getElementById("btnEmptyAddAllBookText"),
+    sheetPullFriends: document.getElementById("sheetPullFriends"),
+    btnPullSheetAddAll: document.getElementById("btnPullSheetAddAll"),
+    btnPullSheetAddAllText: document.getElementById("btnPullSheetAddAllText"),
+    pullSheetGroupsSection: document.getElementById("pullSheetGroupsSection"),
+    pullSheetGroupsList: document.getElementById("pullSheetGroupsList"),
+    btnPullSheetClearSelected: document.getElementById("btnPullSheetClearSelected"),
+    pullSheetSearchWrap: document.getElementById("pullSheetSearchWrap"),
+    pullSheetSearch: document.getElementById("pullSheetSearch"),
+    pullSheetFriendsList: document.getElementById("pullSheetFriendsList"),
+    btnPullSheetConfirmSelected: document.getElementById("btnPullSheetConfirmSelected"),
     membersRowWrap: document.getElementById("membersRowWrap"),
     membersBubblesList: document.getElementById("membersBubblesList"),
 
@@ -1099,6 +1151,7 @@
     btnConfirmAddMember: document.getElementById("btnConfirmAddMember"),
     addMemberFromBookSection: document.getElementById("addMemberFromBookSection"),
     btnSheetAddAllBook: document.getElementById("btnSheetAddAllBook"),
+    addMemberGroupChips: document.getElementById("addMemberGroupChips"),
     addMemberBookChips: document.getElementById("addMemberBookChips"),
 
     // Edit Member Sheet
@@ -1170,6 +1223,14 @@
     sheetFriendBook: document.getElementById("sheetFriendBook"),
     friendBookTitle: document.getElementById("friendBookTitle"),
     friendBookSearch: document.getElementById("friendBookSearch"),
+    friendBookGroupChips: document.getElementById("friendBookGroupChips"),
+    friendBookActiveGroupBanner: document.getElementById("friendBookActiveGroupBanner"),
+    friendBookActiveGroupTitle: document.getElementById("friendBookActiveGroupTitle"),
+    btnRenameFriendGroup: document.getElementById("btnRenameFriendGroup"),
+    btnDeleteFriendGroup: document.getElementById("btnDeleteFriendGroup"),
+    btnPullActiveGroup: document.getElementById("btnPullActiveGroup"),
+    btnPullActiveGroupText: document.getElementById("btnPullActiveGroupText"),
+    friendBookAddRow: document.getElementById("friendBookAddRow"),
     friendBookAvatarInput: document.getElementById("friendBookAvatarInput"),
     btnPickFriendBookAvatar: document.getElementById("btnPickFriendBookAvatar"),
     friendBookAvatarPreview: document.getElementById("friendBookAvatarPreview"),
@@ -1529,6 +1590,27 @@
         );
     } catch (err) {
       console.warn("Sync savedFriends error:", err);
+    }
+  }
+
+  async function saveFriendGroupsToCloud(groups) {
+    if (!db || !state.currentUser) return;
+    try {
+      await db
+        .collection("users")
+        .doc(state.currentUser.uid)
+        .set(
+          {
+            friendGroups: groups.map((g) => ({
+              id: g.id,
+              name: g.name,
+              memberIds: Array.isArray(g.memberIds) ? g.memberIds : []
+            }))
+          },
+          { merge: true }
+        );
+    } catch (err) {
+      console.warn("Sync friendGroups error:", err);
     }
   }
 
@@ -2361,6 +2443,102 @@
     saveSavedFriendsToCloud(updated);
   }
 
+  function saveFriendGroupsState(groups) {
+    state.friendGroups = groups;
+    saveLocalFriendGroups(groups);
+    saveFriendGroupsToCloud(groups);
+    renderMembersSection();
+    renderAddMemberBookSection();
+    renderFriendBookList();
+  }
+
+  function createFriendGroup() {
+    const raw = window.prompt("ตั้งชื่อกลุ่มเพื่อนใหม่ (เช่น แก๊งประจำ, เพื่อนที่ทำงาน):");
+    const name = (raw || "").trim();
+    if (!name) return;
+    if (state.friendGroups.some((g) => g.name.toLowerCase() === name.toLowerCase())) {
+      showMessage(`มีกลุ่ม "${name}" อยู่แล้ว`);
+      return;
+    }
+    const newGroup = { id: generateId("fg_"), name, memberIds: [] };
+    state.selectedFriendGroupId = newGroup.id;
+    saveFriendGroupsState([...state.friendGroups, newGroup]);
+    showMessage(`สร้างกลุ่ม "${name}" เรียบร้อยแล้ว`);
+  }
+
+  function renameFriendGroup(groupId) {
+    const target = state.friendGroups.find((g) => g.id === groupId);
+    if (!target) return;
+    const raw = window.prompt("เปลี่ยนชื่อกลุ่มเพื่อน:", target.name);
+    const name = (raw || "").trim();
+    if (!name) return;
+    const updated = state.friendGroups.map((g) =>
+      g.id === groupId ? { ...g, name } : g
+    );
+    saveFriendGroupsState(updated);
+    showMessage(`เปลี่ยนชื่อกลุ่มเป็น "${name}" แล้ว`);
+  }
+
+  function deleteFriendGroup(groupId) {
+    const target = state.friendGroups.find((g) => g.id === groupId);
+    if (!target) return;
+    if (!window.confirm(`ต้องการลบกลุ่ม "${target.name}" หรือไม่? (รายชื่อเพื่อนในสมุดจะไม่ถูกลบ)`)) {
+      return;
+    }
+    if (state.selectedFriendGroupId === groupId) {
+      state.selectedFriendGroupId = "";
+    }
+    saveFriendGroupsState(state.friendGroups.filter((g) => g.id !== groupId));
+    showMessage(`ลบกลุ่ม "${target.name}" แล้ว`);
+  }
+
+  function toggleFriendInGroup(groupId, friendId) {
+    const updated = state.friendGroups.map((g) => {
+      if (g.id !== groupId) return g;
+      const exists = g.memberIds.includes(friendId);
+      return {
+        ...g,
+        memberIds: exists
+          ? g.memberIds.filter((id) => id !== friendId)
+          : [...g.memberIds, friendId]
+      };
+    });
+    saveFriendGroupsState(updated);
+  }
+
+  function addFriendGroupToTrip(group) {
+    if (!group) return;
+    if (isSharedTripActive() && !canCurrentUserEditSharedTrip()) {
+      showMessage("ทริปนี้ถูกปิดรับการแก้ไขชั่วคราว");
+      return;
+    }
+    const idSet = new Set(group.memberIds || []);
+    const currentNames = new Set(state.members.map((m) => m.name.toLowerCase()));
+    const toAdd = state.friendBook
+      .filter((f) => idSet.has(f.id) && !currentNames.has(f.name.toLowerCase()))
+      .map((f) => ({
+        id: generateId("m_"),
+        name: f.name,
+        promptPay: f.promptPay || "",
+        headcount: 1,
+        avatarUrl: f.avatarUrl || ""
+      }));
+    if (toAdd.length === 0) {
+      showMessage(`สมาชิกในกลุ่ม "${group.name}" อยู่ในทริปครบแล้ว`);
+      return;
+    }
+    state.members = [...state.members, ...toAdd];
+    recalculateState();
+    if (isSharedTripActive()) {
+      syncSharedTripMetaFields({ friendsData: serializeMembers(state.members) }).catch(
+        (err) => showMessage(`ซิงค์รายชื่อสมาชิกไม่สำเร็จ: ${err.message}`)
+      );
+    }
+    renderAddMemberBookSection();
+    renderFriendBookList();
+    showMessage(`ดึงกลุ่ม "${group.name}" เข้าทริป ${toAdd.length} คนแล้ว`);
+  }
+
   function deleteFriendFromBook(friendId) {
     if (!window.confirm("ต้องการลบเพื่อนคนนี้ออกจากสมุดรายชื่อประจำหรือไม่?")) return;
     if (state.editingBookFriendId === friendId) {
@@ -2370,6 +2548,20 @@
     saveLocalFriendBook(state.friendBook);
     updateQuickActionCounts();
     saveSavedFriendsToCloud(state.friendBook);
+
+    const prunedGroups = state.friendGroups.map((g) => ({
+      ...g,
+      memberIds: (g.memberIds || []).filter((id) => id !== friendId)
+    }));
+    const changedGroups = prunedGroups.some(
+      (g, i) => g.memberIds.length !== state.friendGroups[i].memberIds.length
+    );
+    if (changedGroups) {
+      state.friendGroups = prunedGroups;
+      saveLocalFriendGroups(prunedGroups);
+      saveFriendGroupsToCloud(prunedGroups);
+    }
+
     renderFriendBookList();
     renderMembersSection();
     renderAddMemberBookSection();
@@ -3125,7 +3317,7 @@
       const bookCount = state.friendBook.length;
       if (bookCount > 0) {
         dom.btnEmptyAddAllBook.classList.remove("hidden");
-        dom.btnEmptyAddAllBookText.textContent = `ดึงทั้งหมด (${bookCount})`;
+        dom.btnEmptyAddAllBookText.textContent = `ดึงจากสมุด (${bookCount})`;
       } else {
         dom.btnEmptyAddAllBook.classList.add("hidden");
       }
@@ -3862,6 +4054,23 @@
     }
 
     dom.addMemberFromBookSection.classList.remove("hidden");
+    if (dom.addMemberGroupChips) {
+      const availIds = new Set(available.map((f) => f.id));
+      const nonEmptyGroups = state.friendGroups.filter((g) =>
+        (g.memberIds || []).some((id) => availIds.has(id))
+      );
+      dom.addMemberGroupChips.classList.toggle("hidden", nonEmptyGroups.length === 0);
+      dom.addMemberGroupChips.innerHTML = "";
+      nonEmptyGroups.forEach((group) => {
+        const availCount = (group.memberIds || []).filter((id) => availIds.has(id)).length;
+        const gBtn = document.createElement("button");
+        gBtn.type = "button";
+        gBtn.className = "group-chip is-pull";
+        gBtn.innerHTML = `<span class="material-symbols-rounded">group_add</span><span>${group.name} (${availCount})</span>`;
+        gBtn.addEventListener("click", () => addFriendGroupToTrip(group));
+        dom.addMemberGroupChips.appendChild(gBtn);
+      });
+    }
     dom.addMemberBookChips.innerHTML = "";
 
     available.forEach((friend) => {
@@ -4788,6 +4997,72 @@
 
   function renderFriendBookList() {
     dom.friendBookTitle.textContent = `สมุดเพื่อน (${state.friendBook.length})`;
+
+    if (
+      state.selectedFriendGroupId &&
+      !state.friendGroups.some((g) => g.id === state.selectedFriendGroupId)
+    ) {
+      state.selectedFriendGroupId = "";
+    }
+    const activeGroup = state.selectedFriendGroupId
+      ? state.friendGroups.find((g) => g.id === state.selectedFriendGroupId) || null
+      : null;
+
+    if (dom.friendBookGroupChips) {
+      dom.friendBookGroupChips.innerHTML = "";
+      const allChip = document.createElement("button");
+      allChip.type = "button";
+      allChip.className = `group-chip ${!activeGroup ? "active" : ""}`;
+      allChip.textContent = `ทั้งหมด (${state.friendBook.length})`;
+      allChip.addEventListener("click", () => {
+        state.selectedFriendGroupId = "";
+        renderFriendBookList();
+      });
+      dom.friendBookGroupChips.appendChild(allChip);
+
+      state.friendGroups.forEach((g) => {
+        const validCount = state.friendBook.filter((f) => (g.memberIds || []).includes(f.id)).length;
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = `group-chip ${activeGroup?.id === g.id ? "active" : ""}`;
+        chip.textContent = `${g.name} (${validCount})`;
+        chip.addEventListener("click", () => {
+          state.selectedFriendGroupId = g.id;
+          renderFriendBookList();
+        });
+        dom.friendBookGroupChips.appendChild(chip);
+      });
+
+      const addGroupChip = document.createElement("button");
+      addGroupChip.type = "button";
+      addGroupChip.className = "group-chip is-add";
+      addGroupChip.innerHTML = `<span class="material-symbols-rounded">add</span><span>กลุ่มใหม่</span>`;
+      addGroupChip.addEventListener("click", createFriendGroup);
+      dom.friendBookGroupChips.appendChild(addGroupChip);
+    }
+
+    if (dom.friendBookActiveGroupBanner) {
+      dom.friendBookActiveGroupBanner.classList.toggle("hidden", !activeGroup);
+      if (activeGroup) {
+        const validCount = state.friendBook.filter((f) =>
+          (activeGroup.memberIds || []).includes(f.id)
+        ).length;
+        dom.friendBookActiveGroupTitle.textContent = `กลุ่ม "${activeGroup.name}" (${validCount} คน)`;
+        dom.btnPullActiveGroup.classList.toggle("hidden", validCount === 0);
+        dom.btnPullActiveGroupText.textContent = `ดึงทั้งกลุ่มเข้าทริป (${validCount} คน)`;
+        dom.btnRenameFriendGroup.onclick = () => renameFriendGroup(activeGroup.id);
+        dom.btnDeleteFriendGroup.onclick = () => deleteFriendGroup(activeGroup.id);
+        dom.btnPullActiveGroup.onclick = () => addFriendGroupToTrip(activeGroup);
+      }
+    }
+
+    if (dom.friendBookAddRow) {
+      dom.friendBookAddRow.classList.toggle(
+        "hidden",
+        Boolean(activeGroup) && !state.editingBookFriendId
+      );
+    }
+
     const q = dom.friendBookSearch.value.trim().toLowerCase();
     const filtered = q
       ? state.friendBook.filter(
@@ -4815,12 +5090,10 @@
       state.members.map((m) => m.name.toLowerCase())
     );
 
-    dom.friendBookList.innerHTML = "";
-    filtered.forEach((friend) => {
+    const buildFriendRow = (friend, isInActiveGroup) => {
       const row = document.createElement("div");
       row.className = "book-item-row";
 
-      // Clickable avatar button to quickly upload/change photo for this friend
       const avBtn = document.createElement("button");
       avBtn.type = "button";
       avBtn.className = "avatar-picker-btn";
@@ -4860,63 +5133,100 @@
       main.appendChild(title);
       main.appendChild(sub);
 
-      const isAlreadyInTrip = tripMemberNames.has(friend.name.toLowerCase());
-      const pickBtn = document.createElement("button");
-      pickBtn.type = "button";
-      pickBtn.className = "btn-text-sm";
-      pickBtn.disabled = isAlreadyInTrip;
-      pickBtn.textContent = isAlreadyInTrip ? "เพิ่มแล้ว" : "+ ดึงเข้าทริป";
-      pickBtn.style.opacity = isAlreadyInTrip ? "0.45" : "1";
-      pickBtn.addEventListener("click", () => {
-        if (
-          addMemberToTrip(
-            friend.name,
-            friend.promptPay || "",
-            1,
-            false,
-            friend.avatarUrl || ""
-          )
-        ) {
-          renderFriendBookList();
-          showMessage(`ดึง "${friend.name}" เข้าทริปแล้ว`);
-        }
-      });
-
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "icon-btn-sm icon-btn-edit";
-      editBtn.title = "แก้ไข";
-      editBtn.innerHTML = `<span class="material-symbols-rounded">edit</span>`;
-      editBtn.addEventListener("click", () => {
-        state.editingBookFriendId = friend.id;
-        state.friendBookAvatarDataUrl = friend.avatarUrl || "";
-        dom.friendBookNewName.value = friend.name;
-        dom.friendBookNewPromptPay.value = friend.promptPay || "";
-        dom.btnAddFriendToBook.disabled = false;
-        if (dom.friendBookNameFieldLabel) {
-          dom.friendBookNameFieldLabel.textContent = "แก้ไขชื่อเพื่อน";
-        }
-        if (dom.btnAddFriendToBookIcon) {
-          dom.btnAddFriendToBookIcon.textContent = "check";
-        }
-        renderFriendBookFormAvatar();
-        dom.friendBookNewName.focus();
-      });
-
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "icon-btn-sm icon-btn-delete";
-      delBtn.title = "ลบเพื่อน";
-      delBtn.innerHTML = `<span class="material-symbols-rounded">delete</span>`;
-      delBtn.addEventListener("click", () => deleteFriendFromBook(friend.id));
-
       row.appendChild(avBtn);
       row.appendChild(main);
-      row.appendChild(pickBtn);
-      row.appendChild(editBtn);
-      row.appendChild(delBtn);
-      dom.friendBookList.appendChild(row);
-    });
+
+      if (activeGroup) {
+        const toggleBtn = document.createElement("button");
+        toggleBtn.type = "button";
+        toggleBtn.className = `group-toggle-pill ${isInActiveGroup ? "in-group" : ""}`;
+        toggleBtn.innerHTML = `<span class="material-symbols-rounded">${isInActiveGroup ? "check" : "add"}</span><span>${isInActiveGroup ? "ในกลุ่ม" : "เข้ากลุ่ม"}</span>`;
+        toggleBtn.addEventListener("click", () =>
+          toggleFriendInGroup(activeGroup.id, friend.id)
+        );
+        row.appendChild(toggleBtn);
+      } else {
+        const isAlreadyInTrip = tripMemberNames.has(friend.name.toLowerCase());
+        const pickBtn = document.createElement("button");
+        pickBtn.type = "button";
+        pickBtn.className = "btn-text-sm";
+        pickBtn.disabled = isAlreadyInTrip;
+        pickBtn.textContent = isAlreadyInTrip ? "เพิ่มแล้ว" : "+ ดึงเข้าทริป";
+        pickBtn.style.opacity = isAlreadyInTrip ? "0.45" : "1";
+        pickBtn.addEventListener("click", () => {
+          if (
+            addMemberToTrip(
+              friend.name,
+              friend.promptPay || "",
+              1,
+              false,
+              friend.avatarUrl || ""
+            )
+          ) {
+            renderFriendBookList();
+            showMessage(`ดึง "${friend.name}" เข้าทริปแล้ว`);
+          }
+        });
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "icon-btn-sm icon-btn-edit";
+        editBtn.title = "แก้ไข";
+        editBtn.innerHTML = `<span class="material-symbols-rounded">edit</span>`;
+        editBtn.addEventListener("click", () => {
+          state.editingBookFriendId = friend.id;
+          state.friendBookAvatarDataUrl = friend.avatarUrl || "";
+          dom.friendBookNewName.value = friend.name;
+          dom.friendBookNewPromptPay.value = friend.promptPay || "";
+          dom.btnAddFriendToBook.disabled = false;
+          if (dom.friendBookNameFieldLabel) {
+            dom.friendBookNameFieldLabel.textContent = "แก้ไขชื่อเพื่อน";
+          }
+          if (dom.btnAddFriendToBookIcon) {
+            dom.btnAddFriendToBookIcon.textContent = "check";
+          }
+          renderFriendBookFormAvatar();
+          dom.friendBookNewName.focus();
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "icon-btn-sm icon-btn-delete";
+        delBtn.title = "ลบเพื่อน";
+        delBtn.innerHTML = `<span class="material-symbols-rounded">delete</span>`;
+        delBtn.addEventListener("click", () => deleteFriendFromBook(friend.id));
+
+        row.appendChild(pickBtn);
+        row.appendChild(editBtn);
+        row.appendChild(delBtn);
+      }
+      return row;
+    };
+
+    dom.friendBookList.innerHTML = "";
+    if (!activeGroup) {
+      filtered.forEach((friend) => dom.friendBookList.appendChild(buildFriendRow(friend, false)));
+    } else {
+      const idSet = new Set(activeGroup.memberIds || []);
+      const inGroup = filtered.filter((f) => idSet.has(f.id));
+      const others = filtered.filter((f) => !idSet.has(f.id));
+
+      if (inGroup.length === 0) {
+        const hint = document.createElement("div");
+        hint.className = "group-section-label";
+        hint.textContent = 'ยังไม่มีสมาชิกในกลุ่มนี้ แตะ "+ เข้ากลุ่ม" ด้านล่างเพื่อเพิ่มได้เลย';
+        dom.friendBookList.appendChild(hint);
+      } else {
+        inGroup.forEach((f) => dom.friendBookList.appendChild(buildFriendRow(f, true)));
+      }
+      if (others.length > 0) {
+        const label = document.createElement("div");
+        label.className = "group-section-label";
+        label.textContent = "เพิ่มเพื่อนเข้ากลุ่มนี้";
+        dom.friendBookList.appendChild(label);
+        others.forEach((f) => dom.friendBookList.appendChild(buildFriendRow(f, false)));
+      }
+    }
   }
 
   // --- Cloud Trips Sheet ---
@@ -5480,9 +5790,166 @@
       showMessage("ล้างข้อมูลปัจจุบันเรียบร้อยแล้ว");
     });
 
+    // Pull Friends From Book Sheet
+    function openPullFriendsSheet() {
+      state.selectedPullFriendIds = new Set();
+      if (dom.pullSheetSearch) dom.pullSheetSearch.value = "";
+      renderPullFriendsSheet();
+      dom.sheetPullFriends.classList.remove("hidden");
+    }
+
+    function renderPullFriendsSheet() {
+      if (!dom.sheetPullFriends) return;
+      const existingNames = new Set(state.members.map((m) => m.name.toLowerCase()));
+      const available = state.friendBook.filter(
+        (f) => !existingNames.has(f.name.toLowerCase())
+      );
+      const availIds = new Set(available.map((f) => f.id));
+
+      dom.btnPullSheetAddAllText.textContent = `ดึงทั้งหมด (${available.length} คน)`;
+      dom.btnPullSheetAddAll.disabled = available.length === 0;
+
+      const availableGroups = state.friendGroups.filter((g) =>
+        (g.memberIds || []).some((id) => availIds.has(id))
+      );
+      dom.pullSheetGroupsSection.classList.toggle("hidden", availableGroups.length === 0);
+      dom.pullSheetGroupsList.innerHTML = "";
+      availableGroups.forEach((group) => {
+        const count = (group.memberIds || []).filter((id) => availIds.has(id)).length;
+        const gBtn = document.createElement("button");
+        gBtn.type = "button";
+        gBtn.className = "group-chip is-pull";
+        gBtn.innerHTML = `<span class="material-symbols-rounded">group_add</span><span>${group.name} (${count})</span>`;
+        gBtn.addEventListener("click", () => {
+          addFriendGroupToTrip(group);
+          dom.sheetPullFriends.classList.add("hidden");
+        });
+        dom.pullSheetGroupsList.appendChild(gBtn);
+      });
+
+      dom.pullSheetSearchWrap.classList.toggle("hidden", available.length <= 4);
+      const q = (dom.pullSheetSearch.value || "").trim().toLowerCase();
+      const filtered = q
+        ? available.filter(
+            (f) =>
+              f.name.toLowerCase().includes(q) ||
+              (f.promptPay || "").toLowerCase().includes(q)
+          )
+        : available;
+
+      dom.pullSheetFriendsList.innerHTML = "";
+      if (filtered.length === 0) {
+        const msg = document.createElement("div");
+        msg.className = "expense-filter-empty";
+        msg.textContent =
+          available.length === 0 ? "เพื่อนในสมุดอยู่ในทริปครบแล้ว" : "ไม่พบเพื่อนที่ค้นหา";
+        dom.pullSheetFriendsList.appendChild(msg);
+      } else {
+        filtered.forEach((friend) => {
+          const isSelected = state.selectedPullFriendIds.has(friend.id);
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = `pull-friend-row ${isSelected ? "selected" : ""}`;
+
+          const av = document.createElement("div");
+          av.className = "avatar-circle avatar-md";
+          av.style.width = "38px";
+          av.style.height = "38px";
+          applyAvatarStyle(av, friend.name, friend.avatarUrl);
+
+          const main = document.createElement("div");
+          main.className = "row-main";
+          const title = document.createElement("div");
+          title.className = "row-title";
+          title.textContent = friend.name;
+          const sub = document.createElement("div");
+          sub.className = "row-sub";
+          sub.textContent =
+            friend.promptPay && friend.promptPay.trim()
+              ? `พร้อมเพย์ ${formatPromptPay(friend.promptPay)}`
+              : "ยังไม่ระบุพร้อมเพย์";
+          main.appendChild(title);
+          main.appendChild(sub);
+
+          const check = document.createElement("span");
+          check.className = "pull-check-circle";
+          if (isSelected) {
+            check.innerHTML = `<span class="material-symbols-rounded">check</span>`;
+          }
+
+          row.appendChild(av);
+          row.appendChild(main);
+          row.appendChild(check);
+          row.addEventListener("click", () => {
+            if (state.selectedPullFriendIds.has(friend.id)) {
+              state.selectedPullFriendIds.delete(friend.id);
+            } else {
+              state.selectedPullFriendIds.add(friend.id);
+            }
+            renderPullFriendsSheet();
+          });
+          dom.pullSheetFriendsList.appendChild(row);
+        });
+      }
+
+      const selCount = Array.from(state.selectedPullFriendIds).filter((id) =>
+        availIds.has(id)
+      ).length;
+      dom.btnPullSheetClearSelected.classList.toggle("hidden", selCount === 0);
+      dom.btnPullSheetConfirmSelected.disabled = selCount === 0;
+      dom.btnPullSheetConfirmSelected.textContent =
+        selCount === 0 ? "เลือกเพื่อนด้านบนเพื่อเพิ่ม" : `เพิ่มที่เลือก (${selCount} คน)`;
+    }
+
     // Members Card Empty Actions
     dom.btnEmptyAddMember.addEventListener("click", openAddMemberSheet);
-    dom.btnEmptyAddAllBook.addEventListener("click", addAllSavedFriendsToTrip);
+    dom.btnEmptyAddAllBook.addEventListener("click", openPullFriendsSheet);
+    if (dom.btnPullSheetAddAll) {
+      dom.btnPullSheetAddAll.addEventListener("click", () => {
+        addAllSavedFriendsToTrip();
+        dom.sheetPullFriends.classList.add("hidden");
+      });
+    }
+    if (dom.btnPullSheetClearSelected) {
+      dom.btnPullSheetClearSelected.addEventListener("click", () => {
+        state.selectedPullFriendIds = new Set();
+        renderPullFriendsSheet();
+      });
+    }
+    if (dom.pullSheetSearch) {
+      dom.pullSheetSearch.addEventListener("input", renderPullFriendsSheet);
+    }
+    if (dom.btnPullSheetConfirmSelected) {
+      dom.btnPullSheetConfirmSelected.addEventListener("click", () => {
+        const currentNames = new Set(state.members.map((m) => m.name.toLowerCase()));
+        const toAdd = state.friendBook
+          .filter(
+            (f) =>
+              state.selectedPullFriendIds.has(f.id) &&
+              !currentNames.has(f.name.toLowerCase())
+          )
+          .map((f) => ({
+            id: generateId("m_"),
+            name: f.name,
+            promptPay: f.promptPay || "",
+            headcount: 1,
+            avatarUrl: f.avatarUrl || ""
+          }));
+        if (toAdd.length === 0) {
+          showMessage("เพื่อนที่เลือกอยู่ในทริปครบแล้ว");
+          return;
+        }
+        state.members = [...state.members, ...toAdd];
+        recalculateState();
+        if (isSharedTripActive()) {
+          syncSharedTripMetaFields({ friendsData: serializeMembers(state.members) }).catch(
+            (err) => showMessage(`ซิงค์รายชื่อสมาชิกไม่สำเร็จ: ${err.message}`)
+          );
+        }
+        dom.sheetPullFriends.classList.add("hidden");
+        showMessage(`เพิ่มเพื่อนเข้าทริป ${toAdd.length} คนแล้ว`);
+      });
+    }
 
     // Add Member Sheet Avatar Upload Controls
     const triggerAddMemberPhoto = () => dom.addMemberAvatarInput.click();

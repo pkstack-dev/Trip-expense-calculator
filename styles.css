@@ -3592,3 +3592,193 @@ button:disabled {
   flex-direction: column;
   gap: 16px;
 }
+
+/* ==========================================================================
+   Friend Groups UI (Matching Android FriendBookDialog & MembersUi)
+   ========================================================================== */
+
+.group-chips-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.group-chips-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+#membersEmptyGroupChips {
+  margin-top: 10px;
+}
+
+.group-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid var(--outline-variant);
+  background: var(--surface);
+  color: var(--on-surface-variant);
+  transition: all 0.15s ease;
+}
+
+.group-chip:hover {
+  background: var(--surface-variant);
+}
+
+.group-chip .material-symbols-rounded {
+  font-size: 16px;
+}
+
+.group-chip.active {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border-color: transparent;
+}
+
+.group-chip.is-add {
+  color: var(--primary);
+  border-style: dashed;
+}
+
+.group-chip.is-pull {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border-color: transparent;
+}
+
+.friend-group-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(99, 102, 241, 0.1);
+  border: 1px solid rgba(99, 102, 241, 0.25);
+}
+
+[data-theme="dark"] .friend-group-banner {
+  background: rgba(99, 102, 241, 0.16);
+  border-color: rgba(129, 140, 248, 0.35);
+}
+
+.friend-group-banner-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.friend-group-banner-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-section-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--on-surface-variant);
+  padding: 6px 4px 2px;
+}
+
+.group-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--outline-variant);
+  background: var(--surface);
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.group-toggle-pill.in-group {
+  background: rgba(20, 184, 166, 0.16);
+  border-color: transparent;
+  color: #0F766E;
+}
+
+[data-theme="dark"] .group-toggle-pill.in-group {
+  color: #5EEAD4;
+}
+
+.group-toggle-pill .material-symbols-rounded {
+  font-size: 14px;
+}
+
+/* Pull Friends From Book Sheet */
+.pull-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pull-section-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--on-surface-variant);
+  margin-bottom: 6px;
+}
+
+.pull-section-header .pull-section-label {
+  margin-bottom: 0;
+}
+
+.pull-friends-list {
+  max-height: 260px;
+}
+
+.pull-friend-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: var(--surface-variant);
+  border: 1px solid transparent;
+  text-align: left;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.pull-friend-row.selected {
+  background: rgba(99, 102, 241, 0.12);
+  border-color: rgba(99, 102, 241, 0.45);
+}
+
+.pull-check-circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--outline);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #FFFFFF;
+}
+
+.pull-friend-row.selected .pull-check-circle {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.pull-check-circle .material-symbols-rounded {
+  font-size: 15px;
+}
