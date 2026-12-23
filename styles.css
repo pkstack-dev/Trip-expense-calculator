@@ -1438,6 +1438,16 @@ button:disabled {
   animation: fadeIn 0.18s ease-out;
 }
 
+.sheet-backdrop.no-open-anim,
+.bottom-sheet.no-open-anim {
+  animation: none !important;
+}
+
+.sheet-backdrop.is-snapping-back {
+  animation: none !important;
+  transition: background-color 0.24s ease-out;
+}
+
 .sheet-backdrop.is-dismissing {
   animation: none !important;
   transition: opacity 0.2s ease-out;
@@ -1473,7 +1483,7 @@ button:disabled {
 
 .bottom-sheet.is-snapping-back {
   animation: none !important;
-  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+  transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
   transform: translate3d(0, 0, 0);
 }
 

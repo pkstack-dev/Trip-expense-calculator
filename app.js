@@ -6534,16 +6534,18 @@
     }
 
     function resetSheetDragStyles(backdrop) {
-      if (backdrop.classList.contains("is-dismissing")) {
-        backdrop.classList.remove("is-dismissing");
-      }
+      ["is-dismissing", "is-snapping-back", "no-open-anim"].forEach((cls) => {
+        if (backdrop.classList.contains(cls)) {
+          backdrop.classList.remove(cls);
+        }
+      });
       if (backdrop.style.backgroundColor) {
         backdrop.style.backgroundColor = "";
       }
       const sheet = backdrop.querySelector(".bottom-sheet");
       if (!sheet) return;
       clearSheetTimers(sheet);
-      ["is-dragging", "is-snapping-back", "is-dismissing"].forEach((cls) => {
+      ["is-dragging", "is-snapping-back", "is-dismissing", "no-open-anim"].forEach((cls) => {
         if (sheet.classList.contains(cls)) {
           sheet.classList.remove(cls);
         }
@@ -6718,27 +6720,38 @@
         const shouldDismiss = !cancelled && (dy > dismissThreshold || (dy > 48 && vy > 0.5));
 
         clearSheetTimers(sheet);
-        sheet.classList.remove("is-dragging");
-        backdrop.style.backgroundColor = "";
+        // Keep open animations suppressed for the rest of this open session
+        // so removing snap-back/dismiss classes never replays slideUp/fadeIn.
+        sheet.classList.add("no-open-anim");
+        backdrop.classList.add("no-open-anim");
 
         if (shouldDismiss) {
           blurFocusedInside(sheet);
-          sheet.style.transform = "";
+          sheet.classList.remove("is-dragging", "is-snapping-back");
+          backdrop.classList.remove("is-snapping-back");
           sheet.classList.add("is-dismissing");
+          void sheet.offsetHeight;
+          sheet.style.transform = "";
           backdrop.classList.add("is-dismissing");
           const timer = setTimeout(() => {
             dismissTimers.delete(sheet);
             backdrop.classList.add("hidden");
             resetSheetDragStyles(backdrop);
-          }, 210);
+          }, 220);
           dismissTimers.set(sheet, timer);
         } else {
-          sheet.style.transform = "";
+          sheet.classList.remove("is-dragging", "is-dismissing");
+          backdrop.classList.remove("is-dismissing");
           sheet.classList.add("is-snapping-back");
+          backdrop.classList.add("is-snapping-back");
+          void sheet.offsetHeight;
+          sheet.style.transform = "";
+          backdrop.style.backgroundColor = "";
           const timer = setTimeout(() => {
             snapTimers.delete(sheet);
             sheet.classList.remove("is-snapping-back");
-          }, 230);
+            backdrop.classList.remove("is-snapping-back");
+          }, 260);
           snapTimers.set(sheet, timer);
         }
       }
@@ -6793,7 +6806,10 @@
             if (dy > 6 && (startedOnDragZone || !hasScrolledAncestor(ev.target, sheet))) {
               dragging = true;
               clearSheetTimers(sheet);
+              sheet.classList.add("no-open-anim");
+              backdrop.classList.add("no-open-anim");
               sheet.classList.remove("is-snapping-back");
+              backdrop.classList.remove("is-snapping-back");
               sheet.classList.add("is-dragging");
             } else {
               return;
@@ -6826,7 +6842,10 @@
             if (Math.abs(dy) < 4) return;
             dragging = true;
             clearSheetTimers(sheet);
+            sheet.classList.add("no-open-anim");
+            backdrop.classList.add("no-open-anim");
             sheet.classList.remove("is-snapping-back");
+            backdrop.classList.remove("is-snapping-back");
             sheet.classList.add("is-dragging");
           }
           const now = performance.now();
