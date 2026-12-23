@@ -25,7 +25,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261223_1" />
+  <link rel="stylesheet" href="./styles.css?v=20261223_2" />
 </head>
 <body>
   <div class="app-shell">
@@ -246,23 +246,32 @@
           </div>
         </div>
 
-        <!-- Editable Trip Name + Today Chip -->
-        <div class="hero-tripname-row">
-          <div class="tripname-input-wrap">
-            <input
-              type="text"
-              id="tripNameInput"
-              class="tripname-input"
-              placeholder="ตั้งชื่อทริป..."
-              aria-label="ชื่อทริป"
-              autocomplete="off"
-            />
-            <span class="material-symbols-rounded tripname-edit-icon" aria-hidden="true">edit</span>
+        <!-- Editable Trip Name + Clear (x) + Today Chip -->
+        <div class="hero-tripname-group">
+          <div class="hero-tripname-row">
+            <div class="tripname-input-wrap" id="tripNameInputWrap">
+              <input
+                type="text"
+                id="tripNameInput"
+                class="tripname-input"
+                placeholder="ตั้งชื่อทริป..."
+                aria-label="ชื่อทริป"
+                autocomplete="off"
+              />
+              <button type="button" id="btnClearTripName" class="tripname-clear-btn hidden" title="ลบชื่อทริป" aria-label="ลบชื่อทริป">
+                <span class="material-symbols-rounded">close</span>
+              </button>
+              <span class="material-symbols-rounded tripname-edit-icon" id="tripNameEditIcon" aria-hidden="true">edit</span>
+            </div>
+            <button type="button" id="btnSetToday" class="hero-today-chip" title="ตั้งเป็นวันที่วันนี้">
+              <span class="material-symbols-rounded">today</span>
+              <span>วันนี้</span>
+            </button>
           </div>
-          <button type="button" id="btnSetToday" class="hero-today-chip" title="ตั้งเป็นวันที่วันนี้">
-            <span class="material-symbols-rounded">today</span>
-            <span>วันนี้</span>
-          </button>
+          <div id="tripNameWarning" class="tripname-warning hidden" role="alert">
+            <span class="material-symbols-rounded">warning</span>
+            <span>ชื่อทริปว่างอยู่ กรุณากรอกชื่อทริป</span>
+          </div>
         </div>
 
         <!-- Big Total & Stat Pills -->
@@ -1147,6 +1156,6 @@
   <!-- SCRIPTS -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   <script src="./summary-exporter.js?v=20261222_4"></script>
-  <script src="./app.js?v=20261223_3"></script>
+  <script src="./app.js?v=20261223_4"></script>
 </body>
 </html>

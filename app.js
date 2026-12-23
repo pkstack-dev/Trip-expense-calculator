@@ -1005,6 +1005,10 @@
     btnSignOut: document.getElementById("btnSignOut"),
 
     tripNameInput: document.getElementById("tripNameInput"),
+    tripNameInputWrap: document.getElementById("tripNameInputWrap"),
+    btnClearTripName: document.getElementById("btnClearTripName"),
+    tripNameEditIcon: document.getElementById("tripNameEditIcon"),
+    tripNameWarning: document.getElementById("tripNameWarning"),
     btnSetToday: document.getElementById("btnSetToday"),
     heroTotalAmount: document.getElementById("heroTotalAmount"),
     pillHeadcount: document.getElementById("pillHeadcount"),
@@ -1578,11 +1582,20 @@
       if (!silent) showMessage("ยังไม่มีข้อมูลเพื่อนหรือค่าใช้จ่ายให้บันทึก");
       return;
     }
+    const trimmedName = (state.tripName || "").trim();
+    if (!trimmedName) {
+      if (!silent) {
+        showMessage("ชื่อทริปว่างอยู่ กรุณากรอกชื่อทริปก่อนบันทึก");
+        dom.tripNameInput.focus();
+      }
+      renderTripNameValidation();
+      return;
+    }
 
     cancelCloudAutoSync();
     if (!silent) setCloudLoading(true);
     try {
-      const finalTripName = (state.tripName || "").trim() || defaultTripName();
+      const finalTripName = trimmedName;
       const totalAmount = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
       const summaryText = generateLineSummary(
         finalTripName,
@@ -3007,10 +3020,30 @@
     dom.btnLeaveSharedTrip.classList.toggle("hidden", isOwner);
   }
 
+  function renderTripNameValidation() {
+    const canEdit = canCurrentUserEditSharedTrip();
+    const rawVal = dom.tripNameInput ? dom.tripNameInput.value : state.tripName;
+    const isEmpty = !String(rawVal || "").trim();
+    const hasChars = String(rawVal || "").length > 0;
+    if (dom.tripNameInputWrap) {
+      dom.tripNameInputWrap.classList.toggle("is-empty", canEdit && isEmpty);
+    }
+    if (dom.btnClearTripName) {
+      dom.btnClearTripName.classList.toggle("hidden", !canEdit || !hasChars);
+    }
+    if (dom.tripNameEditIcon) {
+      dom.tripNameEditIcon.classList.toggle("hidden", !canEdit || hasChars);
+    }
+    if (dom.tripNameWarning) {
+      dom.tripNameWarning.classList.toggle("hidden", !canEdit || !isEmpty);
+    }
+  }
+
   function renderHeroSection() {
     if (document.activeElement !== dom.tripNameInput) {
       dom.tripNameInput.value = state.tripName;
     }
+    renderTripNameValidation();
     const totalHeadcount = state.members.reduce(
       (sum, m) => sum + Math.max(1, Number(m.headcount) || 1),
       0
@@ -5221,7 +5254,10 @@
     // Home View Navigation & Controls
     if (dom.btnBackToHome) {
       dom.btnBackToHome.addEventListener("click", () => {
-        if (cloudAutoSyncTimer && !isSharedTripActive() && state.tripId) {
+        if ((state.tripName || "").trim()) {
+          commitTripName();
+        }
+        if (cloudAutoSyncTimer && !isSharedTripActive() && state.tripId && (state.tripName || "").trim()) {
           cancelCloudAutoSync();
           saveTripToCloud({ silent: true });
         }
@@ -5340,32 +5376,76 @@
       }
     });
 
-    // Trip Name & Today Button
-    const scheduleSharedTripNameSync = () => {
-      if (!isSharedTripActive() || !canCurrentUserEditSharedTrip()) return;
-      if (sharedTripNameSyncTimer) clearTimeout(sharedTripNameSyncTimer);
-      sharedTripNameSyncTimer = setTimeout(() => {
-        syncSharedTripMetaFields({
-          tripName: (state.tripName || "").trim() || defaultTripName()
-        }).catch((err) => {
+    // Trip Name, Clear (x), & Today Button — auto-sync ONLY after editing finishes
+    function commitTripName() {
+      if (isSharedTripActive() && !canCurrentUserEditSharedTrip()) return;
+      const trimmed = (dom.tripNameInput.value || "").trim();
+      renderTripNameValidation();
+      if (!trimmed) {
+        return;
+      }
+      if (trimmed !== state.tripName) {
+        state.tripName = trimmed;
+      }
+      dom.tripNameInput.value = trimmed;
+      saveActiveDraft();
+      if (sharedTripNameSyncTimer) {
+        clearTimeout(sharedTripNameSyncTimer);
+        sharedTripNameSyncTimer = null;
+      }
+      if (isSharedTripActive()) {
+        syncSharedTripMetaFields({ tripName: trimmed }).catch((err) => {
           console.warn("Sync trip name error:", err);
+          showMessage(`ซิงค์ชื่อทริปไม่สำเร็จ: ${err.message}`);
         });
-      }, 650);
-    };
+      } else if (state.tripId && state.currentUser) {
+        saveTripToCloud({ silent: true });
+      }
+    }
 
     dom.tripNameInput.addEventListener("input", () => {
+      if (sharedTripNameSyncTimer) {
+        clearTimeout(sharedTripNameSyncTimer);
+        sharedTripNameSyncTimer = null;
+      }
+      cancelCloudAutoSync();
       state.tripName = dom.tripNameInput.value;
-      saveActiveDraft();
-      scheduleSharedTripNameSync();
-      scheduleCloudAutoSync();
+      renderTripNameValidation();
+      if (state.tripName.trim()) {
+        saveActiveDraft();
+      }
     });
+
+    dom.tripNameInput.addEventListener("blur", () => {
+      commitTripName();
+    });
+
+    dom.tripNameInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        dom.tripNameInput.blur();
+      }
+    });
+
+    if (dom.btnClearTripName) {
+      dom.btnClearTripName.addEventListener("click", () => {
+        if (sharedTripNameSyncTimer) {
+          clearTimeout(sharedTripNameSyncTimer);
+          sharedTripNameSyncTimer = null;
+        }
+        cancelCloudAutoSync();
+        state.tripName = "";
+        dom.tripNameInput.value = "";
+        renderTripNameValidation();
+        dom.tripNameInput.focus();
+      });
+    }
 
     dom.btnSetToday.addEventListener("click", () => {
       state.tripName = defaultTripName();
       dom.tripNameInput.value = state.tripName;
-      saveActiveDraft();
-      scheduleSharedTripNameSync();
-      scheduleCloudAutoSync();
+      renderTripNameValidation();
+      commitTripName();
     });
 
     // Quick Actions

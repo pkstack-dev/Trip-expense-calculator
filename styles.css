@@ -377,11 +377,17 @@ button:disabled {
 }
 
 /* Editable Trip Name Row */
+.hero-tripname-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+
 .hero-tripname-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
 }
 
 .tripname-input-wrap {
@@ -390,6 +396,16 @@ button:disabled {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  border-radius: 12px;
+  padding: 2px 0;
+  border: 1px solid transparent;
+  transition: background 0.18s ease, border-color 0.18s ease, padding 0.18s ease;
+}
+
+.tripname-input-wrap.is-empty {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(252, 211, 77, 0.85);
+  padding: 3px 8px;
 }
 
 .tripname-input {
@@ -406,11 +422,36 @@ button:disabled {
 }
 
 .tripname-input::placeholder {
-  color: rgba(255, 255, 255, 0.52);
+  color: rgba(255, 255, 255, 0.55);
 }
 
 .tripname-input:focus {
   border-bottom-color: rgba(255, 255, 255, 0.55);
+}
+
+.tripname-input-wrap.is-empty .tripname-input:focus {
+  border-bottom-color: transparent;
+}
+
+.tripname-clear-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+
+.tripname-clear-btn:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.tripname-clear-btn .material-symbols-rounded {
+  font-size: 14px;
 }
 
 .tripname-edit-icon {
@@ -418,6 +459,20 @@ button:disabled {
   color: rgba(255, 255, 255, 0.65);
   flex-shrink: 0;
   pointer-events: none;
+}
+
+.tripname-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #FCD34D;
+  font-size: 12px;
+  font-weight: 500;
+  padding-left: 2px;
+}
+
+.tripname-warning .material-symbols-rounded {
+  font-size: 15px;
 }
 
 .hero-today-chip {
