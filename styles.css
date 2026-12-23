@@ -1434,7 +1434,15 @@ button:disabled {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  overscroll-behavior-y: contain;
   animation: fadeIn 0.18s ease-out;
+}
+
+.sheet-backdrop.is-dismissing {
+  animation: none !important;
+  transition: opacity 0.2s ease-out;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .modal-backdrop {
@@ -1453,22 +1461,65 @@ button:disabled {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  will-change: transform;
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
   animation: slideUp 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
+.bottom-sheet.is-dragging {
+  animation: none !important;
+  transition: none !important;
+}
+
+.bottom-sheet.is-snapping-back {
+  animation: none !important;
+  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+  transform: translate3d(0, 0, 0);
+}
+
+.bottom-sheet.is-dismissing {
+  animation: none !important;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.4, 1);
+  transform: translate3d(0, 100%, 0);
+}
+
 .sheet-handle {
+  width: 100%;
+  padding: 12px 0 8px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sheet-handle::before {
+  content: "";
   width: 36px;
   height: 4px;
   border-radius: 99px;
   background: var(--outline);
-  margin: 12px auto 6px;
-  flex-shrink: 0;
+  transition: background-color 0.15s ease, width 0.15s ease;
+}
+
+.sheet-handle:active {
+  cursor: grabbing;
+}
+
+.sheet-handle:active::before {
+  width: 44px;
+  background: var(--on-surface-variant);
 }
 
 .sheet-body {
   padding: 8px 20px 28px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1478,6 +1529,9 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .sheet-title {

@@ -895,7 +895,7 @@
       url.searchParams.delete("sharedTrip");
       url.searchParams.delete("invite");
       const clean = `${url.pathname}${url.search}${url.hash}`;
-      window.history.replaceState({}, document.title, clean);
+      window.history.replaceState(window.history.state || {}, document.title, clean);
     } catch (_) {}
   }
 
@@ -6498,6 +6498,373 @@
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape") {
         closeAllSheets();
+      }
+    });
+
+    setupSheetGesturesAndHistory();
+  }
+
+  function setupSheetGesturesAndHistory() {
+    const overlays = Array.from(document.querySelectorAll(".sheet-backdrop, .modal-backdrop"));
+    const overlayOpenOrder = [];
+    let overlayHistoryDepth = 0;
+    let isHandlingPopstate = false;
+    let ignoreNextPopstateCount = 0;
+    const dismissTimers = new WeakMap();
+    const snapTimers = new WeakMap();
+
+    function blurFocusedInside(container) {
+      const active = document.activeElement;
+      if (active && container.contains(active) && typeof active.blur === "function") {
+        active.blur();
+      }
+    }
+
+    function clearSheetTimers(sheet) {
+      const dTimer = dismissTimers.get(sheet);
+      if (dTimer) {
+        clearTimeout(dTimer);
+        dismissTimers.delete(sheet);
+      }
+      const sTimer = snapTimers.get(sheet);
+      if (sTimer) {
+        clearTimeout(sTimer);
+        snapTimers.delete(sheet);
+      }
+    }
+
+    function resetSheetDragStyles(backdrop) {
+      if (backdrop.classList.contains("is-dismissing")) {
+        backdrop.classList.remove("is-dismissing");
+      }
+      if (backdrop.style.backgroundColor) {
+        backdrop.style.backgroundColor = "";
+      }
+      const sheet = backdrop.querySelector(".bottom-sheet");
+      if (!sheet) return;
+      clearSheetTimers(sheet);
+      ["is-dragging", "is-snapping-back", "is-dismissing"].forEach((cls) => {
+        if (sheet.classList.contains(cls)) {
+          sheet.classList.remove(cls);
+        }
+      });
+      if (sheet.style.transform) {
+        sheet.style.transform = "";
+      }
+    }
+
+    function syncHistoryAfterOverlayBatch() {
+      if (isHandlingPopstate) return;
+      const desiredDepth = overlayOpenOrder.length;
+      if (desiredDepth > overlayHistoryDepth) {
+        try {
+          const baseState = (window.history.state && typeof window.history.state === "object")
+            ? { ...window.history.state }
+            : {};
+          for (let d = overlayHistoryDepth + 1; d <= desiredDepth; d += 1) {
+            window.history.pushState({ ...baseState, __tripOverlayDepth: d }, "");
+          }
+          overlayHistoryDepth = desiredDepth;
+        } catch (_) {
+          overlayHistoryDepth = desiredDepth;
+        }
+      } else if (desiredDepth < overlayHistoryDepth) {
+        const diff = overlayHistoryDepth - desiredDepth;
+        overlayHistoryDepth = desiredDepth;
+        try {
+          ignoreNextPopstateCount += 1;
+          window.history.go(-diff);
+        } catch (_) {
+          ignoreNextPopstateCount = Math.max(0, ignoreNextPopstateCount - 1);
+        }
+      }
+    }
+
+    // Track initial visible state (if any overlay opened before setup)
+    overlays.forEach((el) => {
+      if (!el.classList.contains("hidden")) {
+        overlayOpenOrder.push(el);
+      }
+    });
+    if (overlayOpenOrder.length > 0) {
+      syncHistoryAfterOverlayBatch();
+    }
+
+    const observer = new MutationObserver((mutations) => {
+      let changed = false;
+      const seen = new Set();
+      mutations.forEach((m) => {
+        const el = m.target;
+        if (seen.has(el)) return;
+        seen.add(el);
+        const isHidden = el.classList.contains("hidden");
+        const existingIdx = overlayOpenOrder.indexOf(el);
+        // Only react on actual open/close visibility transitions
+        if (!isHidden && existingIdx === -1) {
+          resetSheetDragStyles(el);
+          overlayOpenOrder.push(el);
+          changed = true;
+        } else if (isHidden && existingIdx !== -1) {
+          blurFocusedInside(el);
+          resetSheetDragStyles(el);
+          overlayOpenOrder.splice(existingIdx, 1);
+          changed = true;
+        }
+      });
+      // Discard any class-cleanup mutations triggered inside this callback
+      observer.takeRecords();
+      if (changed) {
+        syncHistoryAfterOverlayBatch();
+      }
+    });
+
+    overlays.forEach((el) => {
+      observer.observe(el, { attributes: true, attributeFilter: ["class"] });
+    });
+
+    window.addEventListener("popstate", (ev) => {
+      if (ignoreNextPopstateCount > 0) {
+        ignoreNextPopstateCount -= 1;
+        return;
+      }
+      const rawDepth = ev.state && typeof ev.state.__tripOverlayDepth === "number"
+        ? ev.state.__tripOverlayDepth
+        : 0;
+      const targetDepth = Math.max(0, rawDepth);
+      overlayHistoryDepth = targetDepth;
+      if (overlayOpenOrder.length <= targetDepth) return;
+
+      isHandlingPopstate = true;
+      try {
+        while (overlayOpenOrder.length > targetDepth) {
+          const top = overlayOpenOrder.pop();
+          if (!top) break;
+          if (top === dom.dialogDeleteExpenseConfirm) {
+            state.pendingDeleteExpenseId = null;
+          }
+          blurFocusedInside(top);
+          resetSheetDragStyles(top);
+          top.classList.add("hidden");
+        }
+        // Drain synchronous class mutations so observer doesn't re-sync history
+        observer.takeRecords();
+      } finally {
+        isHandlingPopstate = false;
+      }
+    });
+
+    // Swipe-to-dismiss for all .bottom-sheet overlays
+    function hasScrolledAncestor(target, sheet) {
+      let node = target;
+      while (node && node !== sheet) {
+        if (node instanceof HTMLElement && node.scrollHeight > node.clientHeight + 1) {
+          if (node.scrollTop > 0) return true;
+        }
+        node = node.parentElement;
+      }
+      return false;
+    }
+
+    function isSwipeBlockedTarget(target) {
+      if (!(target instanceof Element)) return false;
+      return Boolean(
+        target.closest(
+          "input, textarea, select, [contenteditable='true'], .category-chips-scroll, .avatar-picker-row"
+        )
+      );
+    }
+
+    function attachSheetSwipe(backdrop) {
+      const sheet = backdrop.querySelector(".bottom-sheet");
+      if (!sheet) return;
+      const handle = sheet.querySelector(".sheet-handle");
+
+      let tracking = false;
+      let dragging = false;
+      let startedOnDragZone = false;
+      let startX = 0;
+      let startY = 0;
+      let lastY = 0;
+      let lastTime = 0;
+      let prevY = 0;
+      let prevTime = 0;
+      let currentDy = 0;
+
+      function applyDragVisual(dy) {
+        const clamped = Math.max(0, dy);
+        currentDy = clamped;
+        const height = Math.max(240, sheet.offsetHeight || 480);
+        const progress = Math.min(1, clamped / height);
+        sheet.style.transform = `translate3d(0, ${clamped}px, 0)`;
+        backdrop.style.backgroundColor = `rgba(15, 23, 42, ${(0.52 * (1 - progress * 0.7)).toFixed(3)})`;
+      }
+
+      function finishDrag(cancelled) {
+        if (!tracking) return;
+        const wasDragging = dragging;
+        const dy = currentDy;
+        const dt = Math.max(1, lastTime - prevTime);
+        const sinceLastMove = performance.now() - lastTime;
+        const vy = sinceLastMove > 120 ? 0 : (lastY - prevY) / dt; // px/ms
+
+        tracking = false;
+        dragging = false;
+        currentDy = 0;
+
+        if (!wasDragging) return;
+
+        const sheetHeight = Math.max(240, sheet.offsetHeight || 480);
+        const dismissThreshold = Math.min(110, sheetHeight * 0.25);
+        const shouldDismiss = !cancelled && (dy > dismissThreshold || (dy > 48 && vy > 0.5));
+
+        clearSheetTimers(sheet);
+        sheet.classList.remove("is-dragging");
+        backdrop.style.backgroundColor = "";
+
+        if (shouldDismiss) {
+          blurFocusedInside(sheet);
+          sheet.style.transform = "";
+          sheet.classList.add("is-dismissing");
+          backdrop.classList.add("is-dismissing");
+          const timer = setTimeout(() => {
+            dismissTimers.delete(sheet);
+            backdrop.classList.add("hidden");
+            resetSheetDragStyles(backdrop);
+          }, 210);
+          dismissTimers.set(sheet, timer);
+        } else {
+          sheet.style.transform = "";
+          sheet.classList.add("is-snapping-back");
+          const timer = setTimeout(() => {
+            snapTimers.delete(sheet);
+            sheet.classList.remove("is-snapping-back");
+          }, 230);
+          snapTimers.set(sheet, timer);
+        }
+      }
+
+      // Touch gestures (mobile browsers)
+      sheet.addEventListener(
+        "touchstart",
+        (ev) => {
+          if (ev.touches.length !== 1 || backdrop.classList.contains("hidden")) return;
+          if (backdrop.classList.contains("is-dismissing")) return;
+          const target = ev.target;
+          startedOnDragZone = target instanceof Element && Boolean(target.closest(".sheet-handle, .sheet-header"));
+          if (!startedOnDragZone) {
+            if (isSwipeBlockedTarget(target) || hasScrolledAncestor(target, sheet)) {
+              tracking = false;
+              return;
+            }
+          }
+          const t = ev.touches[0];
+          tracking = true;
+          dragging = false;
+          startX = t.clientX;
+          startY = t.clientY;
+          lastY = t.clientY;
+          prevY = t.clientY;
+          lastTime = performance.now();
+          prevTime = lastTime;
+          currentDy = 0;
+        },
+        { passive: true }
+      );
+
+      sheet.addEventListener(
+        "touchmove",
+        (ev) => {
+          if (!tracking || ev.touches.length !== 1) return;
+          const t = ev.touches[0];
+          const dx = t.clientX - startX;
+          const dy = t.clientY - startY;
+
+          if (!dragging) {
+            if (dy < -6) {
+              // User is scrolling down into content -> let native scroll handle it
+              tracking = false;
+              return;
+            }
+            if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
+            if (!startedOnDragZone && Math.abs(dx) > Math.abs(dy) * 0.85) {
+              tracking = false;
+              return;
+            }
+            if (dy > 6 && (startedOnDragZone || !hasScrolledAncestor(ev.target, sheet))) {
+              dragging = true;
+              clearSheetTimers(sheet);
+              sheet.classList.remove("is-snapping-back");
+              sheet.classList.add("is-dragging");
+            } else {
+              return;
+            }
+          }
+
+          const now = performance.now();
+          if (now - lastTime > 12) {
+            prevY = lastY;
+            prevTime = lastTime;
+          }
+          lastY = t.clientY;
+          lastTime = now;
+
+          if (ev.cancelable) ev.preventDefault();
+          applyDragVisual(dy);
+        },
+        { passive: false }
+      );
+
+      sheet.addEventListener("touchend", () => finishDrag(false), { passive: true });
+      sheet.addEventListener("touchcancel", () => finishDrag(true), { passive: true });
+
+      // Mouse drag on the handle bar (desktop convenience & testing)
+      if (handle) {
+        const onMouseMove = (ev) => {
+          if (!tracking) return;
+          const dy = ev.clientY - startY;
+          if (!dragging) {
+            if (Math.abs(dy) < 4) return;
+            dragging = true;
+            clearSheetTimers(sheet);
+            sheet.classList.remove("is-snapping-back");
+            sheet.classList.add("is-dragging");
+          }
+          const now = performance.now();
+          if (now - lastTime > 12) {
+            prevY = lastY;
+            prevTime = lastTime;
+          }
+          lastY = ev.clientY;
+          lastTime = now;
+          applyDragVisual(dy);
+        };
+        const onMouseUp = () => {
+          window.removeEventListener("mousemove", onMouseMove);
+          window.removeEventListener("mouseup", onMouseUp);
+          finishDrag(false);
+        };
+        handle.addEventListener("mousedown", (ev) => {
+          if (ev.button !== 0 || backdrop.classList.contains("hidden")) return;
+          if (backdrop.classList.contains("is-dismissing")) return;
+          tracking = true;
+          dragging = false;
+          startedOnDragZone = true;
+          startX = ev.clientX;
+          startY = ev.clientY;
+          lastY = ev.clientY;
+          prevY = ev.clientY;
+          lastTime = performance.now();
+          prevTime = lastTime;
+          currentDy = 0;
+          window.addEventListener("mousemove", onMouseMove);
+          window.addEventListener("mouseup", onMouseUp);
+        });
+      }
+    }
+
+    overlays.forEach((backdrop) => {
+      if (backdrop.classList.contains("sheet-backdrop")) {
+        attachSheetSwipe(backdrop);
       }
     });
   }
