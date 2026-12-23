@@ -246,6 +246,10 @@ button:disabled {
   font-weight: 700;
   color: #FFFFFF;
   flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hero-icon-btn {
@@ -260,6 +264,17 @@ button:disabled {
   flex-shrink: 0;
   text-decoration: none;
   transition: background 0.18s ease, transform 0.12s ease;
+}
+
+.hero-icon-btn.hero-lang-btn {
+  width: auto;
+  min-width: 38px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1;
 }
 
 .hero-icon-btn.hero-back-btn {
@@ -4491,4 +4506,149 @@ button:disabled {
 
 .guide-cta-btn {
   text-decoration: none;
+}
+
+
+/* ==========================================================================
+   Support Developer — Buy Me a Coffee Card & Links
+   ========================================================================== */
+
+.home-coffee-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 18px;
+  background: rgba(255, 221, 0, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  text-decoration: none;
+  color: var(--on-surface);
+  transition: background 0.15s ease, transform 0.14s ease, border-color 0.15s ease;
+}
+
+.home-coffee-link:hover {
+  background: rgba(255, 221, 0, 0.24);
+  transform: translateY(-1px);
+}
+
+[data-theme="dark"] .home-coffee-link {
+  background: rgba(255, 221, 0, 0.1);
+  border-color: rgba(255, 221, 0, 0.28);
+}
+
+[data-theme="dark"] .home-coffee-link:hover {
+  background: rgba(255, 221, 0, 0.18);
+}
+
+.home-coffee-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #FFDD00;
+  color: #0F172A;
+  font-size: 19px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.home-coffee-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-coffee-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--on-surface);
+}
+
+.home-coffee-sub {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  line-height: 1.35;
+}
+
+.footer-links-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.guide-footer-link.is-coffee {
+  background: rgba(255, 221, 0, 0.22);
+  color: #78350F;
+}
+
+.guide-footer-link.is-coffee:hover {
+  background: #FFDD00;
+  color: #0F172A;
+}
+
+[data-theme="dark"] .guide-footer-link.is-coffee {
+  background: rgba(255, 221, 0, 0.16);
+  color: #FDE047;
+}
+
+[data-theme="dark"] .guide-footer-link.is-coffee:hover {
+  background: #FFDD00;
+  color: #0F172A;
+}
+
+.coffee-support-card {
+  text-align: center;
+  align-items: center;
+  padding: 20px 18px;
+  background: linear-gradient(160deg, rgba(255, 221, 0, 0.14) 0%, var(--surface) 65%);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+}
+
+[data-theme="dark"] .coffee-support-card {
+  background: linear-gradient(160deg, rgba(255, 221, 0, 0.12) 0%, var(--surface) 65%);
+  border-color: rgba(255, 221, 0, 0.28);
+}
+
+.coffee-support-badge {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: #FFDD00;
+  color: #0F172A;
+  font-size: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.28);
+}
+
+.coffee-support-text h3 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--on-surface);
+}
+
+.coffee-support-text p {
+  margin: 5px 0 0;
+  font-size: 13px;
+  color: var(--on-surface-variant);
+  line-height: 1.5;
+}
+
+.btn-coffee {
+  background: #FFDD00;
+  color: #0F172A;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.28);
+}
+
+.btn-coffee:hover {
+  background: #FCD34D;
+  transform: translateY(-1px);
+}
+
+.btn-coffee .material-symbols-rounded {
+  font-size: 18px;
 }

@@ -7,7 +7,7 @@
   <meta name="description" content="คู่มือวิธีใช้งานเว็บแอปหารค่าใช้จ่ายทริป ขั้นตอนการเพิ่มเพื่อน จดบิล รูปแบบการหาร QR พร้อมเพย์ แชร์ทริป และส่งออกสรุป" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>วิธีใช้งาน — หารค่าใช้จ่ายทริป</title>
+  <title data-en="User Guide — Trip Expense Calculator">วิธีใช้งาน — หารค่าใช้จ่ายทริป</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
@@ -38,7 +38,7 @@
     })();
   </script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261223_15" />
+  <link rel="stylesheet" href="./styles.css?v=20261223_17" />
 </head>
 <body>
   <div class="app-shell guide-shell">
@@ -51,30 +51,32 @@
       </div>
       <div class="home-hero-content">
         <div class="hero-topbar">
-          <a href="./index.html" class="hero-icon-btn hero-back-btn" title="กลับหน้าแรก" aria-label="กลับหน้าแรก">
+          <a href="./index.html" class="hero-icon-btn hero-back-btn" title="กลับหน้าแรก" data-en-title="Back to Home" aria-label="กลับหน้าแรก" data-en-aria="Back to Home">
             <span class="material-symbols-rounded">arrow_back</span>
           </a>
-          <h1 class="brand-title home-brand-title">วิธีใช้งาน</h1>
+          <h1 class="brand-title home-brand-title" data-en="User Guide">วิธีใช้งาน</h1>
 
-          <button type="button" id="btnGuideToggleTheme" class="hero-icon-btn" title="สลับโหมดสี" aria-label="สลับโหมดสี">
+          <button type="button" id="btnGuideToggleLang" class="hero-icon-btn hero-lang-btn" title="เปลี่ยนภาษาเป็นอังกฤษ" aria-label="เปลี่ยนภาษาเป็นอังกฤษ">TH</button>
+
+          <button type="button" id="btnGuideToggleTheme" class="hero-icon-btn" title="สลับโหมดสี" data-en-title="Toggle theme" aria-label="สลับโหมดสี" data-en-aria="Toggle theme">
             <span class="material-symbols-rounded" id="guideThemeIcon">dark_mode</span>
           </button>
 
           <div class="profile-container" id="guideProfileContainer">
             <button type="button" id="btnGuideSignIn" class="home-guest-pill">
               <span class="material-symbols-rounded">person_outline</span>
-              <span>Guest · เข้าสู่ระบบ</span>
+              <span data-en="Guest · Sign in">Guest · เข้าสู่ระบบ</span>
             </button>
 
             <div id="guideUserProfileWrap" class="user-profile-wrap hidden">
-              <button type="button" id="btnGuideProfileAvatar" class="home-cloud-pill" aria-label="โปรไฟล์ผู้ใช้ Cloud">
+              <button type="button" id="btnGuideProfileAvatar" class="home-cloud-pill" aria-label="โปรไฟล์ผู้ใช้ Cloud" data-en-aria="Cloud user profile">
                 <img id="guideUserAvatarImg" class="home-cloud-avatar hidden" alt="โปรไฟล์" referrerpolicy="no-referrer" />
                 <div id="guideUserAvatarFallback" class="avatar-circle home-cloud-avatar-fallback"></div>
                 <div class="home-cloud-meta">
                   <span class="home-cloud-title">Cloud</span>
                   <span class="home-cloud-sub">
                     <span class="material-symbols-rounded">cloud_done</span>
-                    <span>ซิงค์แล้ว</span>
+                    <span data-en="Synced">ซิงค์แล้ว</span>
                   </span>
                 </div>
               </button>
@@ -86,7 +88,7 @@
                 <div class="dropdown-divider"></div>
                 <button type="button" id="btnGuideSignOut" class="dropdown-item">
                   <span class="material-symbols-rounded">logout</span>
-                  <span>ออกจากระบบ</span>
+                  <span data-en="Sign out">ออกจากระบบ</span>
                 </button>
               </div>
             </div>
@@ -94,44 +96,44 @@
         </div>
 
         <div class="home-greeting">
-          <h2 class="home-greeting-title">คู่มือหารค่าทริป 📘</h2>
-          <p class="home-greeting-sub">รวมขั้นตอนการใช้งานทั้งหมดตั้งแต่สร้างทริป จดบิล เคลียร์ยอดโอนพร้อมเพย์ ไปจนถึงแชร์ให้เพื่อนช่วยกรอก</p>
+          <h2 class="home-greeting-title" data-en="Trip Split Guide 📘">คู่มือหารค่าทริป 📘</h2>
+          <p class="home-greeting-sub" data-en="Step-by-step instructions from creating a trip, logging bills, and settling via PromptPay QR to collaborating with friends">รวมขั้นตอนการใช้งานทั้งหมดตั้งแต่สร้างทริป จดบิล เคลียร์ยอดโอนพร้อมเพย์ ไปจนถึงแชร์ให้เพื่อนช่วยกรอก</p>
         </div>
       </div>
     </header>
 
     <!-- QUICK JUMP NAV -->
-    <nav class="guide-nav" aria-label="สารบัญคู่มือ">
-      <a href="#sec-start" class="guide-nav-chip is-active">เริ่มต้น</a>
-      <a href="#sec-members" class="guide-nav-chip">สมาชิก</a>
-      <a href="#sec-expenses" class="guide-nav-chip">จดบิล</a>
-      <a href="#sec-settlement" class="guide-nav-chip">สรุป &amp; โอน</a>
-      <a href="#sec-export" class="guide-nav-chip">แชร์ &amp; ส่งออก</a>
-      <a href="#sec-collab" class="guide-nav-chip">แชร์ให้เพื่อนกรอก</a>
-      <a href="#sec-faq" class="guide-nav-chip">คำถามพบบ่อย</a>
+    <nav class="guide-nav" aria-label="สารบัญคู่มือ" data-en-aria="Guide table of contents">
+      <a href="#sec-start" class="guide-nav-chip is-active" data-en="Get Started">เริ่มต้น</a>
+      <a href="#sec-members" class="guide-nav-chip" data-en="Members">สมาชิก</a>
+      <a href="#sec-expenses" class="guide-nav-chip" data-en="Expenses">จดบิล</a>
+      <a href="#sec-settlement" class="guide-nav-chip" data-en="Settle Up">สรุป &amp; โอน</a>
+      <a href="#sec-export" class="guide-nav-chip" data-en="Share &amp; Export">แชร์ &amp; ส่งออก</a>
+      <a href="#sec-collab" class="guide-nav-chip" data-en="Collaborate">แชร์ให้เพื่อนกรอก</a>
+      <a href="#sec-faq" class="guide-nav-chip" data-en="FAQ">คำถามพบบ่อย</a>
     </nav>
 
     <!-- GUIDE CONTENT -->
     <main class="guide-content">
       <!-- Overview highlight -->
-      <section class="guide-flow-card app-card" aria-label="ภาพรวม 4 ขั้นตอน">
-        <div class="guide-flow-title">สรุป 4 ขั้นตอนง่ายๆ</div>
+      <section class="guide-flow-card app-card" aria-label="ภาพรวม 4 ขั้นตอน" data-en-aria="4-step overview">
+        <div class="guide-flow-title" data-en="4 Simple Steps">สรุป 4 ขั้นตอนง่ายๆ</div>
         <div class="guide-flow-grid">
           <div class="guide-flow-item">
             <span class="guide-flow-num">1</span>
-            <span>สร้างทริป</span>
+            <span data-en="Create Trip">สร้างทริป</span>
           </div>
           <div class="guide-flow-item">
             <span class="guide-flow-num">2</span>
-            <span>เพิ่มเพื่อน</span>
+            <span data-en="Add Friends">เพิ่มเพื่อน</span>
           </div>
           <div class="guide-flow-item">
             <span class="guide-flow-num">3</span>
-            <span>จดบิลหาร</span>
+            <span data-en="Log Bills">จดบิลหาร</span>
           </div>
           <div class="guide-flow-item">
             <span class="guide-flow-num">4</span>
-            <span>แชร์ &amp; โอน</span>
+            <span data-en="Share &amp; Settle">แชร์ &amp; โอน</span>
           </div>
         </div>
       </section>
@@ -141,8 +143,8 @@
         <div class="guide-section-header">
           <div class="guide-step-badge is-indigo">1</div>
           <div>
-            <h2 class="section-title">เริ่มต้นใช้งาน &amp; การเข้าสู่ระบบ</h2>
-            <p class="section-subtitle">ใช้งานได้ทันทีแบบไม่ต้องสมัคร หรือล็อกอินเพื่อซิงค์ Cloud</p>
+            <h2 class="section-title" data-en="Getting Started &amp; Sign In">เริ่มต้นใช้งาน &amp; การเข้าสู่ระบบ</h2>
+            <p class="section-subtitle" data-en="Start right away without an account, or sign in to sync with Cloud">ใช้งานได้ทันทีแบบไม่ต้องสมัคร หรือล็อกอินเพื่อซิงค์ Cloud</p>
           </div>
         </div>
 
@@ -150,23 +152,23 @@
           <div class="guide-mini-box">
             <div class="guide-mini-head">
               <span class="material-symbols-rounded is-indigo">person_outline</span>
-              <strong>โหมด Guest</strong>
+              <strong data-en="Guest Mode">โหมด Guest</strong>
             </div>
-            <p>เริ่มจดบิลได้ทันที ข้อมูลจะถูกบันทึกไว้ในเครื่องนี้เท่านั้น เหมาะกับทริปสั้นๆ ที่ใช้คนเดียว</p>
+            <p data-en="Start logging bills immediately. Data is stored only on this device—great for quick solo-managed trips.">เริ่มจดบิลได้ทันที ข้อมูลจะถูกบันทึกไว้ในเครื่องนี้เท่านั้น เหมาะกับทริปสั้นๆ ที่ใช้คนเดียว</p>
           </div>
           <div class="guide-mini-box">
             <div class="guide-mini-head">
               <span class="material-symbols-rounded is-teal">cloud_done</span>
-              <strong>เข้าสู่ระบบ Google</strong>
+              <strong data-en="Google Sign-In">เข้าสู่ระบบ Google</strong>
             </div>
-            <p>ซิงค์ข้อมูลขึ้น Cloud อัตโนมัติ ดูประวัติทริปได้จากทุกเครื่อง และสร้างลิงก์แชร์ทริปให้เพื่อนช่วยกรอกได้</p>
+            <p data-en="Automatically sync to the Cloud, access trip history from any device, and share invite links so friends can add bills together.">ซิงค์ข้อมูลขึ้น Cloud อัตโนมัติ ดูประวัติทริปได้จากทุกเครื่อง และสร้างลิงก์แชร์ทริปให้เพื่อนช่วยกรอกได้</p>
           </div>
         </div>
 
         <ul class="guide-list">
-          <li>กด <strong>สร้างทริปใหม่</strong> เพื่อเริ่มทริปเปล่า หรือกด <strong>ใช้ทริปนี้ต่อ</strong> จากการ์ดทริปล่าสุดบนหน้าแรก</li>
-          <li>แตะที่ชื่อทริปด้านบนสุดเพื่อแก้ไขชื่อ กดปุ่ม <strong>×</strong> เพื่อล้างชื่อ หรือกดชิป <strong>วันนี้</strong> เพื่อตั้งเป็นวันที่ปัจจุบัน</li>
-          <li>ปุ่มลัด 4 ปุ่มใต้ยอดรวม: <strong>สมุดเพื่อน</strong>, <strong>ประวัติ</strong>, <strong>บันทึก Cloud</strong>, และ <strong>เริ่มใหม่</strong></li>
+          <li data-en-html="Tap &lt;strong&gt;New Trip&lt;/strong&gt; to start fresh, or tap &lt;strong&gt;Continue This Trip&lt;/strong&gt; from the recent trip card on the Home screen.">กด <strong>สร้างทริปใหม่</strong> เพื่อเริ่มทริปเปล่า หรือกด <strong>ใช้ทริปนี้ต่อ</strong> จากการ์ดทริปล่าสุดบนหน้าแรก</li>
+          <li data-en-html="Tap the trip name at the top to rename it, tap &lt;strong&gt;×&lt;/strong&gt; to clear it, or tap the &lt;strong&gt;Today&lt;/strong&gt; chip to use today's date.">แตะที่ชื่อทริปด้านบนสุดเพื่อแก้ไขชื่อ กดปุ่ม <strong>×</strong> เพื่อล้างชื่อ หรือกดชิป <strong>วันนี้</strong> เพื่อตั้งเป็นวันที่ปัจจุบัน</li>
+          <li data-en-html="4 quick-action buttons under the total: &lt;strong&gt;Friend Book&lt;/strong&gt;, &lt;strong&gt;History&lt;/strong&gt;, &lt;strong&gt;Save to Cloud&lt;/strong&gt;, and &lt;strong&gt;Reset&lt;/strong&gt;.">ปุ่มลัด 4 ปุ่มใต้ยอดรวม: <strong>สมุดเพื่อน</strong>, <strong>ประวัติ</strong>, <strong>บันทึก Cloud</strong>, และ <strong>เริ่มใหม่</strong></li>
         </ul>
       </section>
 
@@ -175,16 +177,16 @@
         <div class="guide-section-header">
           <div class="guide-step-badge is-teal">2</div>
           <div>
-            <h2 class="section-title">เพิ่มสมาชิก &amp; สมุดเพื่อน</h2>
-            <p class="section-subtitle">รองรับทั้งคนเดียวและคู่รัก/ครอบครัวที่จ่ายรวมกัน</p>
+            <h2 class="section-title" data-en="Adding Members &amp; Friend Book">เพิ่มสมาชิก &amp; สมุดเพื่อน</h2>
+            <p class="section-subtitle" data-en="Supports both individuals and couples/families paying together">รองรับทั้งคนเดียวและคู่รัก/ครอบครัวที่จ่ายรวมกัน</p>
           </div>
         </div>
 
         <ul class="guide-list">
-          <li>กด <strong>เพิ่มเพื่อน</strong> กรอกชื่อ เบอร์พร้อมเพย์ (ไม่บังคับ) และอัปโหลดรูปโปรไฟล์เพื่อให้แยกแยะง่ายขึ้น</li>
-          <li><strong>นับเป็นกี่คน:</strong> หากมาเป็นคู่หรือครอบครัวที่จ่ายบิลรวมกัน ให้กด <strong>+</strong> เพิ่มเป็น 2 หรือ 3 คน ระบบจะคำนวณส่วนหารตามน้ำหนักจำนวนคนให้โดยอัตโนมัติ</li>
-          <li><strong>สมุดเพื่อน:</strong> ระบบจะจำรายชื่อ รูป และพร้อมเพย์ไว้ใช้ซ้ำในทริปหน้า และสามารถ<strong>จัดกลุ่มเพื่อน</strong> (เช่น แก๊งแคมป์ปิ้ง, เพื่อนที่ทำงาน) เพื่อดึงเข้าทริปทั้งกลุ่มได้ในคลิกเดียว</li>
-          <li>แตะที่รูปโปรไฟล์ของสมาชิกในทริปได้ตลอดเวลาเพื่อแก้ไขชื่อ พร้อมเพย์ รูป หรือลบออกจากทริป</li>
+          <li data-en-html="Tap &lt;strong&gt;Add Friend&lt;/strong&gt;, enter their name, optional PromptPay number, and upload a profile photo to tell everyone apart easily.">กด <strong>เพิ่มเพื่อน</strong> กรอกชื่อ เบอร์พร้อมเพย์ (ไม่บังคับ) และอัปโหลดรูปโปรไฟล์เพื่อให้แยกแยะง่ายขึ้น</li>
+          <li data-en-html="&lt;strong&gt;Headcount:&lt;/strong&gt; For couples or families sharing one bill, tap &lt;strong&gt;+&lt;/strong&gt; to set 2 or 3 people—their split share is weighted automatically."><strong>นับเป็นกี่คน:</strong> หากมาเป็นคู่หรือครอบครัวที่จ่ายบิลรวมกัน ให้กด <strong>+</strong> เพิ่มเป็น 2 หรือ 3 คน ระบบจะคำนวณส่วนหารตามน้ำหนักจำนวนคนให้โดยอัตโนมัติ</li>
+          <li data-en-html="&lt;strong&gt;Friend Book:&lt;/strong&gt; Remembers names, photos, and PromptPay numbers for future trips, and lets you &lt;strong&gt;organize friend groups&lt;/strong&gt; (e.g., Camping Crew, Coworkers) to add an entire group in one tap."><strong>สมุดเพื่อน:</strong> ระบบจะจำรายชื่อ รูป และพร้อมเพย์ไว้ใช้ซ้ำในทริปหน้า และสามารถ<strong>จัดกลุ่มเพื่อน</strong> (เช่น แก๊งแคมป์ปิ้ง, เพื่อนที่ทำงาน) เพื่อดึงเข้าทริปทั้งกลุ่มได้ในคลิกเดียว</li>
+          <li data-en="Tap any trip member's avatar at any time to edit their name, PromptPay, photo, or remove them from the trip.">แตะที่รูปโปรไฟล์ของสมาชิกในทริปได้ตลอดเวลาเพื่อแก้ไขชื่อ พร้อมเพย์ รูป หรือลบออกจากทริป</li>
         </ul>
       </section>
 
@@ -193,35 +195,35 @@
         <div class="guide-section-header">
           <div class="guide-step-badge is-amber">3</div>
           <div>
-            <h2 class="section-title">จดรายการค่าใช้จ่าย &amp; วิธีหาร</h2>
-            <p class="section-subtitle">เลือกรูปแบบการหารได้ถึง 3 แบบ พร้อมแนบสลิป</p>
+            <h2 class="section-title" data-en="Logging Expenses &amp; Split Modes">จดรายการค่าใช้จ่าย &amp; วิธีหาร</h2>
+            <p class="section-subtitle" data-en="Choose from 3 split modes with optional receipt attachments">เลือกรูปแบบการหารได้ถึง 3 แบบ พร้อมแนบสลิป</p>
           </div>
         </div>
 
         <ul class="guide-list">
-          <li>กดปุ่มลอย <strong>+ เพิ่มรายการ</strong> มุมขวาล่าง เลือกหมวดหมู่ กรอกชื่อรายการ ยอดเงิน วันที่ และเลือก <strong>ใครเป็นคนจ่าย?</strong></li>
-          <li>สามารถกด <strong>แนบสลิป / ใบเสร็จ</strong> เพื่อเก็บรูปหลักฐานไว้ดูย้อนหลังได้</li>
+          <li data-en-html="Tap the floating &lt;strong&gt;+ Add Expense&lt;/strong&gt; button at the bottom right, pick a category, enter the item name, amount, date, and select &lt;strong&gt;Who paid?&lt;/strong&gt;">กดปุ่มลอย <strong>+ เพิ่มรายการ</strong> มุมขวาล่าง เลือกหมวดหมู่ กรอกชื่อรายการ ยอดเงิน วันที่ และเลือก <strong>ใครเป็นคนจ่าย?</strong></li>
+          <li data-en-html="Tap &lt;strong&gt;Attach Slip / Receipt&lt;/strong&gt; to save photo proof for later review.">สามารถกด <strong>แนบสลิป / ใบเสร็จ</strong> เพื่อเก็บรูปหลักฐานไว้ดูย้อนหลังได้</li>
         </ul>
 
-        <div class="guide-subheading">รูปแบบการหาร 3 แบบ</div>
+        <div class="guide-subheading" data-en="3 Ways to Split">รูปแบบการหาร 3 แบบ</div>
         <div class="guide-mode-list">
           <div class="guide-mode-item">
-            <span class="guide-mode-pill">ตามจำนวนคน</span>
-            <p>ค่าเริ่มต้น — หารตามน้ำหนักจำนวนคนที่ตั้งไว้ให้แต่ละคน/กลุ่ม (เช่น 1 คนได้ 1 ส่วน, คู่รัก 2 คนได้ 2 ส่วน)</p>
+            <span class="guide-mode-pill" data-en="By Headcount">ตามจำนวนคน</span>
+            <p data-en="Default — splits proportionally by each member's headcount (e.g., 1 person gets 1 share, a couple of 2 gets 2 shares).">ค่าเริ่มต้น — หารตามน้ำหนักจำนวนคนที่ตั้งไว้ให้แต่ละคน/กลุ่ม (เช่น 1 คนได้ 1 ส่วน, คู่รัก 2 คนได้ 2 ส่วน)</p>
           </div>
           <div class="guide-mode-item">
-            <span class="guide-mode-pill is-violet">ระบุยอดบาท</span>
-            <p>กำหนดยอดเงินเป็นบาทของแต่ละคนได้เอง เหมาะกับบิลที่แต่ละคนสั่งราคาไม่เท่ากัน (มีปุ่ม <strong>แบ่งเท่าๆ กัน</strong> ช่วยเฉลี่ยได้ไว)</p>
+            <span class="guide-mode-pill is-violet" data-en="Exact Amount">ระบุยอดบาท</span>
+            <p data-en-html="Set an exact THB amount for each person—ideal when everyone orders different items (includes a &lt;strong&gt;Split Equally&lt;/strong&gt; helper button).">กำหนดยอดเงินเป็นบาทของแต่ละคนได้เอง เหมาะกับบิลที่แต่ละคนสั่งราคาไม่เท่ากัน (มีปุ่ม <strong>แบ่งเท่าๆ กัน</strong> ช่วยเฉลี่ยได้ไว)</p>
           </div>
           <div class="guide-mode-item">
-            <span class="guide-mode-pill is-teal">ระบุหุ้น/สัดส่วน</span>
-            <p>กรอกอัตราส่วน/หุ้น เช่น A ดื่มหนักใส่ 2 หุ้น, B ดื่มน้อยใส่ 1 หุ้น ระบบจะคำนวณตามสัดส่วนให้อัตโนมัติ</p>
+            <span class="guide-mode-pill is-teal" data-en="By Shares / Ratio">ระบุหุ้น/สัดส่วน</span>
+            <p data-en="Assign custom shares/ratios—for example, 2 shares for heavy drinkers and 1 share for light drinkers—and totals calculate automatically.">กรอกอัตราส่วน/หุ้น เช่น A ดื่มหนักใส่ 2 หุ้น, B ดื่มน้อยใส่ 1 หุ้น ระบบจะคำนวณตามสัดส่วนให้อัตโนมัติ</p>
           </div>
         </div>
 
         <div class="guide-tip">
           <span class="material-symbols-rounded">lightbulb</span>
-          <span>เมื่อมีหลายรายการ สามารถใช้ช่อง<strong>ค้นหา</strong> <strong>เรียงลำดับ</strong> และ<strong>ชิปตัวกรอง</strong>ด้านบนรายการได้ หากลบรายการผิดสามารถกด <strong>เลิกทำ</strong> ที่แถบแจ้งเตือนด้านล่างได้ทันที</span>
+          <span data-en-html="When you have many items, use the &lt;strong&gt;Search&lt;/strong&gt; box, &lt;strong&gt;Sort&lt;/strong&gt; menu, and &lt;strong&gt;Filter chips&lt;/strong&gt; above the list. Deleted something by mistake? Tap &lt;strong&gt;Undo&lt;/strong&gt; on the bottom notification bar right away.">เมื่อมีหลายรายการ สามารถใช้ช่อง<strong>ค้นหา</strong> <strong>เรียงลำดับ</strong> และ<strong>ชิปตัวกรอง</strong>ด้านบนรายการได้ หากลบรายการผิดสามารถกด <strong>เลิกทำ</strong> ที่แถบแจ้งเตือนด้านล่างได้ทันที</span>
         </div>
       </section>
 
@@ -230,38 +232,38 @@
         <div class="guide-section-header">
           <div class="guide-step-badge is-emerald">4</div>
           <div>
-            <h2 class="section-title">สรุปยอด &amp; เคลียร์ยอดโอนเงิน</h2>
-            <p class="section-subtitle">ลดจำนวนครั้งที่ต้องโอน พร้อม QR พร้อมเพย์ในตัว</p>
+            <h2 class="section-title" data-en="Balances &amp; Settling Transfers">สรุปยอด &amp; เคลียร์ยอดโอนเงิน</h2>
+            <p class="section-subtitle" data-en="Minimizes total transfers with built-in PromptPay QR">ลดจำนวนครั้งที่ต้องโอน พร้อม QR พร้อมเพย์ในตัว</p>
           </div>
         </div>
 
         <ul class="guide-list">
-          <li><strong>สรุปยอดรายคน:</strong> แสดงยอดที่จ่ายจริงเทียบกับส่วนที่ต้องหาร โดยสีเขียวหมายถึง <strong>ได้คืน</strong> และสีส้มหมายถึง <strong>โอนเพิ่ม</strong></li>
-          <li><strong>สรุปการโอนเงิน:</strong> คำนวณจับคู่การโอนให้น้อยครั้งที่สุด พร้อมปุ่มอำนวยความสะดวกครบในแต่ละแถว:</li>
+          <li data-en-html="&lt;strong&gt;Member Balances:&lt;/strong&gt; Shows how much each person actually paid vs. their share—green means &lt;strong&gt;Gets Back&lt;/strong&gt; and orange means &lt;strong&gt;Owes&lt;/strong&gt;."><strong>สรุปยอดรายคน:</strong> แสดงยอดที่จ่ายจริงเทียบกับส่วนที่ต้องหาร โดยสีเขียวหมายถึง <strong>ได้คืน</strong> และสีส้มหมายถึง <strong>โอนเพิ่ม</strong></li>
+          <li data-en-html="&lt;strong&gt;Settlement Plan:&lt;/strong&gt; Matches transfers to minimize the number of payments, with handy actions on every row:"><strong>สรุปการโอนเงิน:</strong> คำนวณจับคู่การโอนให้น้อยครั้งที่สุด พร้อมปุ่มอำนวยความสะดวกครบในแต่ละแถว:</li>
         </ul>
 
         <div class="guide-chip-examples">
           <span class="guide-example-chip">
             <span class="material-symbols-rounded">content_copy</span>
-            คัดลอกพร้อมเพย์
+            <span data-en="Copy PromptPay">คัดลอกพร้อมเพย์</span>
           </span>
           <span class="guide-example-chip is-qr">
             <span class="material-symbols-rounded">qr_code_2</span>
-            QR พร้อมเพย์
+            <span data-en="PromptPay QR">QR พร้อมเพย์</span>
           </span>
           <span class="guide-example-chip is-paid">
             <span class="material-symbols-rounded">check_circle</span>
-            โอนแล้ว / ยังไม่โอน
+            <span data-en="Paid / Unpaid">โอนแล้ว / ยังไม่โอน</span>
           </span>
           <span class="guide-example-chip">
             <span class="material-symbols-rounded">receipt_long</span>
-            แนบสลิปโอน
+            <span data-en="Attach Transfer Slip">แนบสลิปโอน</span>
           </span>
         </div>
 
         <ul class="guide-list">
-          <li>กดปุ่ม <strong>QR พร้อมเพย์</strong> เพื่อแสดงคิวอาร์โค้ดที่กรอกยอดเงินให้อัตโนมัติ สามารถสแกนผ่านแอปธนาคารหรือกด<strong>บันทึกรูป QR</strong> ส่งให้เพื่อนได้</li>
-          <li>การ์ด <strong>สถิติแยกตามหมวดหมู่</strong> จะแสดงอัตโนมัติเมื่อมีรายการค่าใช้จ่าย เพื่อให้เห็นว่าทริปนี้ใช้เงินไปกับหมวดไหนมากที่สุด</li>
+          <li data-en-html="Tap &lt;strong&gt;PromptPay QR&lt;/strong&gt; to display a QR code pre-filled with the exact amount—scan directly with any Thai banking app or tap &lt;strong&gt;Save QR Image&lt;/strong&gt; to send to friends.">กดปุ่ม <strong>QR พร้อมเพย์</strong> เพื่อแสดงคิวอาร์โค้ดที่กรอกยอดเงินให้อัตโนมัติ สามารถสแกนผ่านแอปธนาคารหรือกด<strong>บันทึกรูป QR</strong> ส่งให้เพื่อนได้</li>
+          <li data-en-html="The &lt;strong&gt;Category Breakdown&lt;/strong&gt; card appears automatically once expenses are added so you can see where the group spent the most.">การ์ด <strong>สถิติแยกตามหมวดหมู่</strong> จะแสดงอัตโนมัติเมื่อมีรายการค่าใช้จ่าย เพื่อให้เห็นว่าทริปนี้ใช้เงินไปกับหมวดไหนมากที่สุด</li>
         </ul>
       </section>
 
@@ -270,8 +272,8 @@
         <div class="guide-section-header">
           <div class="guide-step-badge is-rose">5</div>
           <div>
-            <h2 class="section-title">แชร์สรุป &amp; ส่งออกไฟล์</h2>
-            <p class="section-subtitle">ส่งต่อเข้ากลุ่ม LINE หรือเก็บไฟล์สรุปใน Excel</p>
+            <h2 class="section-title" data-en="Share Summary &amp; Export Files">แชร์สรุป &amp; ส่งออกไฟล์</h2>
+            <p class="section-subtitle" data-en="Send straight to your LINE group or open in Excel">ส่งต่อเข้ากลุ่ม LINE หรือเก็บไฟล์สรุปใน Excel</p>
           </div>
         </div>
 
@@ -279,29 +281,29 @@
           <div class="guide-export-row">
             <span class="material-symbols-rounded is-line">content_copy</span>
             <div>
-              <strong>คัดลอกข้อความส่ง LINE</strong>
-              <p>คัดลอกข้อความสรุปยอดรวม รายละเอียดต่อคน ยอดที่ต้องโอน และเบอร์พร้อมเพย์ พร้อมวางส่งเข้าแชททันที</p>
+              <strong data-en="Copy Text for LINE">คัดลอกข้อความส่ง LINE</strong>
+              <p data-en="Copies a formatted summary with total spend, per-person breakdown, transfers, and PromptPay numbers ready to paste into chat.">คัดลอกข้อความสรุปยอดรวม รายละเอียดต่อคน ยอดที่ต้องโอน และเบอร์พร้อมเพย์ พร้อมวางส่งเข้าแชททันที</p>
             </div>
           </div>
           <div class="guide-export-row">
             <span class="material-symbols-rounded is-indigo">image</span>
             <div>
-              <strong>แชร์เป็นรูปภาพ</strong>
-              <p>สร้างรูปสรุปสวยๆ ความละเอียดสูง เลือกเปิด/ปิดได้ทั้ง <em>แสดงครบทุกรายการ</em>, <em>แสดงชื่อผู้บันทึก</em> และ <em>แสดงสรุปหมวดหมู่</em></p>
+              <strong data-en="Share as Image">แชร์เป็นรูปภาพ</strong>
+              <p data-en-html="Generates a crisp, high-res summary card with toggles for &lt;em&gt;Show all expenses&lt;/em&gt;, &lt;em&gt;Show recorder name&lt;/em&gt;, and &lt;em&gt;Show category breakdown&lt;/em&gt;.">สร้างรูปสรุปสวยๆ ความละเอียดสูง เลือกเปิด/ปิดได้ทั้ง <em>แสดงครบทุกรายการ</em>, <em>แสดงชื่อผู้บันทึก</em> และ <em>แสดงสรุปหมวดหมู่</em></p>
             </div>
           </div>
           <div class="guide-export-row">
             <span class="material-symbols-rounded is-teal">share</span>
             <div>
-              <strong>แชร์ข้อความ</strong>
-              <p>ส่งข้อความสรุปผ่านเมนูแชร์ของมือถือไปยังแอปต่างๆ ได้โดยตรง</p>
+              <strong data-en="Share Text">แชร์ข้อความ</strong>
+              <p data-en="Sends the summary text directly to other apps via your phone's native share sheet.">ส่งข้อความสรุปผ่านเมนูแชร์ของมือถือไปยังแอปต่างๆ ได้โดยตรง</p>
             </div>
           </div>
           <div class="guide-export-row">
             <span class="material-symbols-rounded is-amber">table_view</span>
             <div>
-              <strong>ส่งออกไฟล์ CSV</strong>
-              <p>ดาวน์โหลดตารางค่าใช้จ่ายเพื่อนำไปเปิดใน Microsoft Excel หรือ Google Sheets</p>
+              <strong data-en="Export CSV File">ส่งออกไฟล์ CSV</strong>
+              <p data-en="Downloads the expense table so you can open it in Microsoft Excel or Google Sheets.">ดาวน์โหลดตารางค่าใช้จ่ายเพื่อนำไปเปิดใน Microsoft Excel หรือ Google Sheets</p>
             </div>
           </div>
         </div>
@@ -312,21 +314,21 @@
         <div class="guide-section-header">
           <div class="guide-step-badge is-violet">6</div>
           <div>
-            <h2 class="section-title">แชร์ทริปให้เพื่อนช่วยกรอก</h2>
-            <p class="section-subtitle">หลายคนช่วยจดบิลพร้อมกันแบบเรียลไทม์ ข้อมูลไม่ทับกัน</p>
+            <h2 class="section-title" data-en="Share Trip for Collaboration">แชร์ทริปให้เพื่อนช่วยกรอก</h2>
+            <p class="section-subtitle" data-en="Log bills together in real time without overwriting each other">หลายคนช่วยจดบิลพร้อมกันแบบเรียลไทม์ ข้อมูลไม่ทับกัน</p>
           </div>
         </div>
 
         <ol class="guide-list guide-ol">
-          <li>เข้าสู่ระบบด้วย Google แล้วกดไอคอนเพิ่มกลุ่มคนบนแถบด้านบน หรือปุ่ม <strong>แชร์ทริปให้เพื่อนช่วยกรอก</strong></li>
-          <li>กด <strong>เปิดแชร์ทริปและสร้างลิงก์เชิญ</strong> แล้วคัดลอกลิงก์ส่งให้เพื่อนในกลุ่ม</li>
-          <li>เพื่อนกดเปิดลิงก์ (หรือนำลิงก์ไปวางในปุ่ม <strong>เข้าร่วมลิงก์เชิญ</strong> บนหน้าแรก) และล็อกอินด้วย Google เพื่อเริ่มช่วยกรอกรายการ</li>
-          <li>ระบบจะระบุชื่อ <strong>ผู้บันทึก</strong> ให้โดยอัตโนมัติในทุกรายการ</li>
+          <li data-en-html="Sign in with Google, then tap the group-add icon in the top bar or the &lt;strong&gt;Share Trip with Friends&lt;/strong&gt; button.">เข้าสู่ระบบด้วย Google แล้วกดไอคอนเพิ่มกลุ่มคนบนแถบด้านบน หรือปุ่ม <strong>แชร์ทริปให้เพื่อนช่วยกรอก</strong></li>
+          <li data-en-html="Tap &lt;strong&gt;Enable Trip Sharing &amp;amp; Create Invite Link&lt;/strong&gt; and copy the link to your group chat.">กด <strong>เปิดแชร์ทริปและสร้างลิงก์เชิญ</strong> แล้วคัดลอกลิงก์ส่งให้เพื่อนในกลุ่ม</li>
+          <li data-en-html="Friends open the link (or paste it into &lt;strong&gt;Join Invite Link&lt;/strong&gt; on the Home screen) and sign in with Google to start adding bills.">เพื่อนกดเปิดลิงก์ (หรือนำลิงก์ไปวางในปุ่ม <strong>เข้าร่วมลิงก์เชิญ</strong> บนหน้าแรก) และล็อกอินด้วย Google เพื่อเริ่มช่วยกรอกรายการ</li>
+          <li data-en-html="Every expense automatically records the &lt;strong&gt;Added by&lt;/strong&gt; author name.">ระบบจะระบุชื่อ <strong>ผู้บันทึก</strong> ให้โดยอัตโนมัติในทุกรายการ</li>
         </ol>
 
         <div class="guide-tip">
           <span class="material-symbols-rounded">admin_panel_settings</span>
-          <span>เจ้าของทริปสามารถเปิด/ปิดสิทธิ์ให้เพื่อนแก้ไข กด<strong>รีเซ็ตลิงก์ใหม่</strong> หรือกด<strong>แยกสำเนาเป็นทริปส่วนตัว (ออฟไลน์)</strong> ได้ทุกเมื่อ โดยไม่กระทบประวัติทริปส่วนตัวเดิม</span>
+          <span data-en-html="The trip owner can toggle friend editing permissions, &lt;strong&gt;reset the invite link&lt;/strong&gt;, or &lt;strong&gt;save a personal offline copy&lt;/strong&gt; anytime without affecting existing personal trip history.">เจ้าของทริปสามารถเปิด/ปิดสิทธิ์ให้เพื่อนแก้ไข กด<strong>รีเซ็ตลิงก์ใหม่</strong> หรือกด<strong>แยกสำเนาเป็นทริปส่วนตัว (ออฟไลน์)</strong> ได้ทุกเมื่อ โดยไม่กระทบประวัติทริปส่วนตัวเดิม</span>
         </div>
       </section>
 
@@ -335,48 +337,67 @@
         <div class="guide-section-header">
           <div class="guide-step-badge is-slate">?</div>
           <div>
-            <h2 class="section-title">คำถามที่พบบ่อย</h2>
-            <p class="section-subtitle">แตะเพื่อดูคำตอบ</p>
+            <h2 class="section-title" data-en="Frequently Asked Questions">คำถามที่พบบ่อย</h2>
+            <p class="section-subtitle" data-en="Tap a question to view the answer">แตะเพื่อดูคำตอบ</p>
           </div>
         </div>
 
         <div class="guide-faq-list">
           <details class="guide-faq-item">
-            <summary>ลบรายการค่าใช้จ่ายผิด กู้คืนได้ไหม?</summary>
-            <p>ได้ทันทีหลังกดยืนยันลบ โดยกดปุ่ม <strong>เลิกทำ</strong> ที่แถบแจ้งเตือนด้านล่างของหน้าจอ</p>
+            <summary data-en="Can I recover an expense I deleted by mistake?">ลบรายการค่าใช้จ่ายผิด กู้คืนได้ไหม?</summary>
+            <p data-en-html="Yes! Right after confirming deletion, tap the &lt;strong&gt;Undo&lt;/strong&gt; button on the notification bar at the bottom of the screen.">ได้ทันทีหลังกดยืนยันลบ โดยกดปุ่ม <strong>เลิกทำ</strong> ที่แถบแจ้งเตือนด้านล่างของหน้าจอ</p>
           </details>
           <details class="guide-faq-item">
-            <summary>ไม่ล็อกอินใช้งานได้ไหม และข้อมูลหายหรือเปล่า?</summary>
-            <p>ใช้งานแบบ Guest ได้ทันที ข้อมูลจะเก็บไว้ในเบราว์เซอร์ของเครื่องนี้เท่านั้น หากเปลี่ยนเครื่องหรือล้างข้อมูลเบราว์เซอร์ข้อมูลอาจหาย แนะนำเข้าสู่ระบบ Google เพื่อซิงค์ Cloud</p>
+            <summary data-en="Can I use it without signing in, and will I lose my data?">ไม่ล็อกอินใช้งานได้ไหม และข้อมูลหายหรือเปล่า?</summary>
+            <p data-en="You can start immediately in Guest mode. Data is saved only in this device's browser, so switching devices or clearing browser data may erase it. Sign in with Google to sync safely to the Cloud.">ใช้งานแบบ Guest ได้ทันที ข้อมูลจะเก็บไว้ในเบราว์เซอร์ของเครื่องนี้เท่านั้น หากเปลี่ยนเครื่องหรือล้างข้อมูลเบราว์เซอร์ข้อมูลอาจหาย แนะนำเข้าสู่ระบบ Google เพื่อซิงค์ Cloud</p>
           </details>
           <details class="guide-faq-item">
-            <summary>ทำไมปุ่ม QR พร้อมเพย์ไม่แสดง?</summary>
-            <p>ปุ่ม QR พร้อมเพย์จะแสดงเมื่อผู้รับโอนมีการบันทึกหมายเลขพร้อมเพย์ที่ถูกต้อง (เบอร์มือถือ 10 หลักขึ้นต้นด้วย 0, เลขบัตรประชาชน 13 หลัก หรือ e-Wallet 15 หลัก)</p>
+            <summary data-en="Why isn't the PromptPay QR button showing?">ทำไมปุ่ม QR พร้อมเพย์ไม่แสดง?</summary>
+            <p data-en="The PromptPay QR button appears when the recipient has a valid PromptPay ID saved (10-digit mobile number starting with 0, 13-digit National ID, or 15-digit e-Wallet ID).">ปุ่ม QR พร้อมเพย์จะแสดงเมื่อผู้รับโอนมีการบันทึกหมายเลขพร้อมเพย์ที่ถูกต้อง (เบอร์มือถือ 10 หลักขึ้นต้นด้วย 0, เลขบัตรประชาชน 13 หลัก หรือ e-Wallet 15 หลัก)</p>
           </details>
           <details class="guide-faq-item">
-            <summary>คู่รักหรือครอบครัวที่จ่ายรวมกันตั้งค่าอย่างไร?</summary>
-            <p>สร้างเป็น 1 รายชื่อ (เช่น “คู่บอย-แก้ม”) แล้วปรับหัวข้อ <strong>นับเป็นกี่คน</strong> เป็น 2 หรือตามจำนวนคนจริง เวลาหารแบบ “ตามจำนวนคน” ระบบจะคิดสัดส่วนให้ถูกต้องอัตโนมัติ</p>
+            <summary data-en="How do I set up couples or families who pay together?">คู่รักหรือครอบครัวที่จ่ายรวมกันตั้งค่าอย่างไร?</summary>
+            <p data-en-html="Add them as a single member (e.g., “Boy &amp;amp; Gam”) and set &lt;strong&gt;Headcount&lt;/strong&gt; to 2 (or their actual group size). When splitting “By Headcount”, the app automatically weights their share.">สร้างเป็น 1 รายชื่อ (เช่น “คู่บอย-แก้ม”) แล้วปรับหัวข้อ <strong>นับเป็นกี่คน</strong> เป็น 2 หรือตามจำนวนคนจริง เวลาหารแบบ “ตามจำนวนคน” ระบบจะคิดสัดส่วนให้ถูกต้องอัตโนมัติ</p>
           </details>
           <details class="guide-faq-item">
-            <summary>การเปิดแชร์ทริปกระทบประวัติทริปส่วนตัวเดิมไหม?</summary>
-            <p>ไม่กระทบ ระบบแยกเก็บทริปแชร์ไว้ในส่วนของทริปที่แชร์ร่วมกันต่างหาก และสามารถกดแยกสำเนากลับมาเก็บเป็นทริปส่วนตัวได้ตลอดเวลา</p>
+            <summary data-en="Does sharing a trip affect my personal trip history?">การเปิดแชร์ทริปกระทบประวัติทริปส่วนตัวเดิมไหม?</summary>
+            <p data-en="Not at all. Shared trips are stored separately under Shared Trips, and you can detach a copy back into your personal history anytime.">ไม่กระทบ ระบบแยกเก็บทริปแชร์ไว้ในส่วนของทริปที่แชร์ร่วมกันต่างหาก และสามารถกดแยกสำเนากลับมาเก็บเป็นทริปส่วนตัวได้ตลอดเวลา</p>
           </details>
           <details class="guide-faq-item">
-            <summary>เปลี่ยนโหมดสว่าง / มืดได้อย่างไร?</summary>
-            <p>กดไอคอนรูปพระจันทร์หรือพระอาทิตย์ที่มุมขวาบนของหน้าแรก หน้าทริป หรือหน้าวิธีใช้งานนี้ ระบบจะจำค่าไว้ให้ทั่วทั้งเว็บแอป</p>
+            <summary data-en="How do I switch between Light and Dark mode?">เปลี่ยนโหมดสว่าง / มืดได้อย่างไร?</summary>
+            <p data-en="Tap the moon or sun icon in the top-right corner of the Home page, Trip page, or this Guide page. Your preference is remembered across the entire app.">กดไอคอนรูปพระจันทร์หรือพระอาทิตย์ที่มุมขวาบนของหน้าแรก หน้าทริป หรือหน้าวิธีใช้งานนี้ ระบบจะจำค่าไว้ให้ทั่วทั้งเว็บแอป</p>
           </details>
         </div>
+      </section>
+
+      <!-- Support Developer (Ko-fi) -->
+      <section class="coffee-support-card app-card" aria-label="สนับสนุนผู้พัฒนา" data-en-aria="Support the developer">
+        <div class="coffee-support-badge" aria-hidden="true">☕</div>
+        <div class="coffee-support-text">
+          <h3 data-en="Enjoying Trip Expense Calculator?">ชอบแอปหารค่าทริปไหมครับ?</h3>
+          <p data-en="This app is completely free with no ads. If it saves you time on your trips, feel free to buy me a coffee to support maintenance and new features! (Purely voluntary—no gated features.)">แอปนี้เปิดให้ใช้งานฟรีและไม่มีโฆษณา หากช่วยประหยัดเวลาในทริปของคุณ สามารถเลี้ยงกาแฟเป็นกำลังใจในการดูแลและพัฒนาฟีเจอร์ใหม่ๆ ได้ครับ (ไม่ปลดล็อกฟีเจอร์พิเศษใดๆ สนับสนุนด้วยใจล้วนๆ)</p>
+        </div>
+        <a
+          href="https://ko-fi.com/pkstack"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-coffee btn-block btn-lg"
+        >
+          <span aria-hidden="true">☕</span>
+          <span>Support on Ko-fi</span>
+          <span class="material-symbols-rounded">open_in_new</span>
+        </a>
       </section>
 
       <!-- Bottom CTA -->
       <section class="guide-cta-card app-card">
         <div class="guide-cta-text">
-          <h3>พร้อมเริ่มหารค่าทริปแล้วใช่ไหม?</h3>
-          <p>กลับไปที่แอปเพื่อสร้างทริปใหม่หรือจัดการทริปล่าสุดของคุณได้เลย</p>
+          <h3 data-en="Ready to split your trip expenses?">พร้อมเริ่มหารค่าทริปแล้วใช่ไหม?</h3>
+          <p data-en="Head back to the app to create a new trip or manage your latest one.">กลับไปที่แอปเพื่อสร้างทริปใหม่หรือจัดการทริปล่าสุดของคุณได้เลย</p>
         </div>
         <a href="./index.html" class="btn btn-primary btn-block btn-lg guide-cta-btn">
           <span class="material-symbols-rounded">arrow_back</span>
-          <span>กลับไปหน้าแอปหารค่าทริป</span>
+          <span data-en="Back to Trip Expense Calculator">กลับไปหน้าแอปหารค่าทริป</span>
         </a>
       </section>
     </main>
@@ -387,14 +408,32 @@
     <span id="snackbarText"></span>
   </div>
 
+  <script src="./i18n.js?v=20261223_1"></script>
   <script>
     (function () {
+      var tr = function (th, en) {
+        return window.TripI18n ? window.TripI18n.tr(th, en) : th;
+      };
+
       var btnTheme = document.getElementById("btnGuideToggleTheme");
+      var btnLang = document.getElementById("btnGuideToggleLang");
       var iconTheme = document.getElementById("guideThemeIcon");
       var metaTheme = document.getElementById("metaThemeColor");
       var snackbar = document.getElementById("snackbar");
       var snackbarText = document.getElementById("snackbarText");
       var snackbarTimer = null;
+
+      if (window.TripI18n) {
+        window.TripI18n.applyDomTranslations(document);
+      }
+
+      if (btnLang) {
+        btnLang.addEventListener("click", function () {
+          if (window.TripI18n) {
+            window.TripI18n.toggleLang();
+          }
+        });
+      }
 
       function showMessage(msg) {
         if (!snackbar || !snackbarText) return;
@@ -473,17 +512,23 @@
       var userEmail = document.getElementById("guideUserEmail");
       var btnSignOut = document.getElementById("btnGuideSignOut");
       var auth = null;
+      var currentAuthUser = null;
 
       function renderProfileHeader(user) {
+        currentAuthUser = user || null;
+        if (userAvatarImg) {
+          userAvatarImg.setAttribute("alt", tr("โปรไฟล์", "Profile"));
+        }
         if (!user) {
           if (btnSignIn) btnSignIn.classList.remove("hidden");
           if (userProfileWrap) userProfileWrap.classList.add("hidden");
           if (profileDropdown) profileDropdown.classList.add("hidden");
+          if (userDisplayName) userDisplayName.textContent = tr("ผู้ใช้", "User");
           return;
         }
         if (btnSignIn) btnSignIn.classList.add("hidden");
         if (userProfileWrap) userProfileWrap.classList.remove("hidden");
-        var displayName = user.displayName || user.email || "ผู้ใช้";
+        var displayName = user.displayName || user.email || tr("ผู้ใช้", "User");
         if (userDisplayName) userDisplayName.textContent = displayName;
         if (userEmail) userEmail.textContent = user.email || "";
 
@@ -505,6 +550,14 @@
           userAvatarFallback.style.background = "linear-gradient(135deg, " + color + " 0%, " + color + "B8 100%)";
           userAvatarFallback.textContent = initialOf(displayName);
         }
+      }
+
+      renderProfileHeader(null);
+
+      if (window.TripI18n && typeof window.TripI18n.onChange === "function") {
+        window.TripI18n.onChange(function () {
+          renderProfileHeader(currentAuthUser);
+        });
       }
 
       if (typeof window.firebase !== "undefined") {
@@ -533,14 +586,14 @@
       if (btnSignIn) {
         btnSignIn.addEventListener("click", async function () {
           if (!auth || !window.firebase) {
-            showMessage("ระบบ Cloud กำลังเตรียมความพร้อม กรุณาลองอีกครั้ง");
+            showMessage(tr("ระบบ Cloud กำลังเตรียมความพร้อม กรุณาลองอีกครั้ง", "Cloud service is getting ready. Please try again."));
             return;
           }
           var provider = new window.firebase.auth.GoogleAuthProvider();
           provider.setCustomParameters({ prompt: "select_account" });
           try {
             await auth.signInWithPopup(provider);
-            showMessage("เข้าสู่ระบบสำเร็จ!");
+            showMessage(tr("เข้าสู่ระบบสำเร็จ!", "Signed in successfully!"));
           } catch (err) {
             if (err.code === "auth/popup-blocked") {
               await auth.signInWithRedirect(provider);
@@ -548,9 +601,14 @@
               err.code === "auth/operation-not-supported-in-this-environment" ||
               window.location.protocol === "file:"
             ) {
-              showMessage("เข้าสู่ระบบด้วย Google ต้องเปิดผ่านลิงก์เว็บ (เช่น GitHub Pages) ไม่สามารถเปิดผ่าน file:// ได้โดยตรง");
+              showMessage(
+                tr(
+                  "เข้าสู่ระบบด้วย Google ต้องเปิดผ่านลิงก์เว็บ (เช่น GitHub Pages) ไม่สามารถเปิดผ่าน file:// ได้โดยตรง",
+                  "Google Sign-In requires a web URL (such as GitHub Pages) and cannot run directly from file://."
+                )
+              );
             } else if (err.code !== "auth/popup-closed-by-user") {
-              showMessage("เข้าสู่ระบบไม่สำเร็จ: " + err.message);
+              showMessage(tr("เข้าสู่ระบบไม่สำเร็จ: ", "Sign-in failed: ") + err.message);
             }
           }
         });
@@ -575,9 +633,9 @@
           try {
             await auth.signOut();
             renderProfileHeader(null);
-            showMessage("ออกจากระบบเรียบร้อย");
+            showMessage(tr("ออกจากระบบเรียบร้อย", "Signed out successfully"));
           } catch (err) {
-            showMessage("ออกจากระบบไม่สำเร็จ");
+            showMessage(tr("ออกจากระบบไม่สำเร็จ", "Failed to sign out"));
           }
         });
       }

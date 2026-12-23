@@ -6,6 +6,71 @@
 (function () {
   "use strict";
 
+  const tr = (th, en) => (window.TripI18n ? window.TripI18n.tr(th, en) : th);
+  const isEn = () => (window.TripI18n ? window.TripI18n.isEnglish() : false);
+
+  const EN_SHORT_MONTHS = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+  ];
+
+  function formatSummaryDate(millis, helpers, shortYear = false) {
+    if (!millis) return "";
+    if (isEn()) {
+      const d = new Date(millis);
+      if (Number.isNaN(d.getTime())) return "";
+      const day = d.getDate();
+      const month = EN_SHORT_MONTHS[d.getMonth()];
+      const year = d.getFullYear();
+      const yearStr = shortYear ? String(year).slice(-2) : String(year);
+      return `${day} ${month} ${yearStr}`;
+    }
+    const raw =
+      helpers && typeof helpers.formatThaiDate === "function"
+        ? String(helpers.formatThaiDate(millis) || "")
+        : "";
+    return shortYear ? raw.replace(/\s\d{2}(\d{2})$/, " $1") : raw;
+  }
+
+  function localizeCategoryLabel(cat) {
+    if (!cat) return tr("อื่นๆ", "Other");
+    if (!isEn()) return cat.label;
+    const key = cat.key || "";
+    if (key) {
+      if (key === "cafe") return "Cafe / Snacks";
+      if (key === "supplies") return "Shared Supplies";
+      if (key === "lodging") {
+        return window.TripI18n
+          ? window.TripI18n.categoryLabel("hotel", "Stay / Hotel")
+          : "Stay / Hotel";
+      }
+      if (key === "transport") {
+        return window.TripI18n
+          ? window.TripI18n.categoryLabel("fuel", "Fuel / Travel")
+          : "Fuel / Travel";
+      }
+      if (window.TripI18n) {
+        const mapped = window.TripI18n.categoryLabel(key, cat.label);
+        if (mapped && mapped !== cat.label) return mapped;
+      }
+    }
+    const thMap = {
+      "อาหาร": () => (window.TripI18n ? window.TripI18n.categoryLabel("food", "Food") : "Food"),
+      "เครื่องดื่ม": () => (window.TripI18n ? window.TripI18n.categoryLabel("drink", "Drinks") : "Drinks"),
+      "เดินทาง/น้ำมัน": () => (window.TripI18n ? window.TripI18n.categoryLabel("fuel", "Fuel / Travel") : "Fuel / Travel"),
+      "รถ/เดินทาง": () => (window.TripI18n ? window.TripI18n.categoryLabel("transport", "Transport") : "Transport"),
+      "ที่พัก": () => (window.TripI18n ? window.TripI18n.categoryLabel("hotel", "Stay / Hotel") : "Stay / Hotel"),
+      "คาเฟ่/ของว่าง": () => "Cafe / Snacks",
+      "บัตร/กิจกรรม": () => "Tickets / Activities",
+      "ค่าเข้า/ตั๋ว": () => (window.TripI18n ? window.TripI18n.categoryLabel("ticket", "Tickets") : "Tickets"),
+      "ของใช้ส่วนกลาง": () => "Shared Supplies",
+      "ของฝาก/ช้อป": () => (window.TripI18n ? window.TripI18n.categoryLabel("shopping", "Shopping") : "Shopping"),
+      "อื่นๆ": () => (window.TripI18n ? window.TripI18n.categoryLabel("other", "Other") : "Other")
+    };
+    const resolver = thMap[cat.label];
+    return resolver ? resolver() : cat.label;
+  }
+
   const IMG_WIDTH = 1080;
   const OUTER_PAD = 36;
   const CARD_LEFT = OUTER_PAD;
@@ -241,7 +306,7 @@
     const measureCanvas = document.createElement("canvas");
     const mCtx = measureCanvas.getContext("2d");
 
-    const safeTripName = (tripName || "").trim() || "ทริปท่องเที่ยว";
+    const safeTripName = (tripName || "").trim() || tr("ทริปท่องเที่ยว", "Trip Summary");
     const titleFont = makeFont(700, 54);
     const titleLayout = wrapTextLines(mCtx, safeTripName, CONTENT_WIDTH, titleFont, 64);
 
@@ -250,11 +315,16 @@
     const totalLayout = wrapTextLines(mCtx, totalText, CONTENT_WIDTH, totalFont, 98);
 
     const statPills = [
-      `${totalHeadcount} คนหาร`,
-      `${expenses.length} รายการ`
+      tr(`${totalHeadcount} คนหาร`, `${totalHeadcount} ${totalHeadcount === 1 ? "person" : "people"}`),
+      tr(`${expenses.length} รายการ`, `${expenses.length} ${expenses.length === 1 ? "expense" : "expenses"}`)
     ];
     if (totalHeadcount > 0 && totalAmount > 0) {
-      statPills.push(`เฉลี่ย ~฿${helpers.formatAmount(totalAmount / totalHeadcount)}/คน`);
+      statPills.push(
+        tr(
+          `เฉลี่ย ~฿${helpers.formatAmount(totalAmount / totalHeadcount)}/คน`,
+          `Avg ~฿${helpers.formatAmount(totalAmount / totalHeadcount)}/person`
+        )
+      );
     }
 
     const heroHeight =
@@ -271,10 +341,18 @@
       const avatarsBlockW = 58 + 44 + 58 + 20;
       const innerWidth = CONTENT_WIDTH - 56;
       const textWidth = Math.max(180, innerWidth - avatarsBlockW - amtWidth - 20);
-      const lineText = `${transfer.fromMember.name} โอนให้ ${transfer.toMember.name}`;
+      const lineText = tr(
+        `${transfer.fromMember.name} โอนให้ ${transfer.toMember.name}`,
+        `${transfer.fromMember.name} pays ${transfer.toMember.name}`
+      );
       const tLayout = wrapTextLines(mCtx, lineText, textWidth, transferTitleFont, 44);
       const rawPp = (transfer.toMember.promptPay || "").trim();
-      const promptPayText = rawPp ? `พร้อมเพย์  ${helpers.formatPromptPay(rawPp)}` : null;
+      const promptPayText = rawPp
+        ? tr(
+            `พร้อมเพย์  ${helpers.formatPromptPay(rawPp)}`,
+            `PromptPay  ${helpers.formatPromptPay(rawPp)}`
+          )
+        : null;
       const topBlockH = Math.max(58, tLayout.height);
       const ppBlockH = promptPayText ? 14 + 46 : 0;
       const rowH = 26 + topBlockH + ppBlockH + 26;
@@ -293,15 +371,21 @@
     const badgeFont = makeFont(700, 30);
 
     const balanceLayouts = balances.map((bal) => {
-      let badgeText = "สมดุล";
+      let badgeText = tr("สมดุล", "Settled");
       let badgeBg = "#F1F5F9";
       let badgeFg = "#64748B";
       if (bal.netBalance > 0.01) {
-        badgeText = `ได้คืน +฿${helpers.formatAmount(bal.netBalance)}`;
+        badgeText = tr(
+          `ได้คืน +฿${helpers.formatAmount(bal.netBalance)}`,
+          `Gets +฿${helpers.formatAmount(bal.netBalance)}`
+        );
         badgeBg = "#ECFDF5";
         badgeFg = "#059669";
       } else if (bal.netBalance < -0.01) {
-        badgeText = `โอนเพิ่ม ฿${helpers.formatAmount(-bal.netBalance)}`;
+        badgeText = tr(
+          `โอนเพิ่ม ฿${helpers.formatAmount(-bal.netBalance)}`,
+          `Owes ฿${helpers.formatAmount(-bal.netBalance)}`
+        );
         badgeBg = "#FFF7ED";
         badgeFg = "#EA580C";
       }
@@ -310,10 +394,16 @@
       const nameAvailableW = Math.max(180, CONTENT_WIDTH - 60 - 20 - badgeWidth - 20);
       const displayName =
         bal.member.headcount > 1
-          ? `${bal.member.name} (${bal.member.headcount} คน)`
+          ? tr(
+              `${bal.member.name} (${bal.member.headcount} คน)`,
+              `${bal.member.name} (${bal.member.headcount} ppl)`
+            )
           : bal.member.name;
       const nLayout = wrapTextLines(mCtx, displayName, nameAvailableW, balNameFont, 44);
-      const subText = `จ่าย ฿${helpers.formatAmount(bal.totalPaid)} · หาร ฿${helpers.formatAmount(bal.actualCost)}`;
+      const subText = tr(
+        `จ่าย ฿${helpers.formatAmount(bal.totalPaid)} · หาร ฿${helpers.formatAmount(bal.actualCost)}`,
+        `Paid ฿${helpers.formatAmount(bal.totalPaid)} · Share ฿${helpers.formatAmount(bal.actualCost)}`
+      );
       const rowH = Math.max(60, nLayout.height + 6 + 36) + 28;
       return {
         balance: bal,
@@ -340,14 +430,15 @@
       let curRow = [];
       let rowW = 0;
       catStats.forEach((cat) => {
-        const text = `${cat.emoji} ${cat.label} ${Math.round(cat.percent)}%`;
+        const catLabel = localizeCategoryLabel(cat);
+        const text = `${cat.emoji} ${catLabel} ${Math.round(cat.percent)}%`;
         const w = mCtx.measureText(text).width + 38;
         if (curRow.length > 0 && rowW + 12 + w > CONTENT_WIDTH) {
           catPillRows.push(curRow);
           curRow = [];
           rowW = 0;
         }
-        curRow.push({ ...cat, text, width: w });
+        curRow.push({ ...cat, label: catLabel, text, width: w });
         rowW += (curRow.length > 1 ? 12 : 0) + w;
       });
       if (curRow.length > 0) catPillRows.push(curRow);
@@ -378,29 +469,35 @@
         42
       );
       const payerMember = memberMap.get(exp.payerId);
-      const payerName = payerMember?.name || "ไม่ทราบ";
+      const payerName = payerMember?.name || tr("ไม่ทราบ", "Unknown");
       const partLabel =
         members.length > 0 && exp.participantIds.length === members.length
-          ? `ทุกคน (${members.length})`
+          ? tr(`ทุกคน (${members.length})`, `Everyone (${members.length})`)
           : exp.participantIds
               .map((id) => memberMap.get(id)?.name)
               .filter(Boolean)
               .join(", ");
       const rawDateMs = exp.dateMillis || exp.createdAtMs;
-      const dateText = rawDateMs
-        ? String(helpers.formatThaiDate(rawDateMs) || "").replace(/\s\d{2}(\d{2})$/, " $1")
-        : "";
+      const dateText = rawDateMs ? formatSummaryDate(rawDateMs, helpers, true) : "";
       const splitBadge =
         exp.splitMode === "exact"
-          ? " · ระบุยอด"
+          ? tr(" · ระบุยอด", " · Exact")
           : exp.splitMode === "shares"
-          ? " · ตามหุ้น"
+          ? tr(" · ตามหุ้น", " · Shares")
           : "";
       const subText = dateText
-        ? `${dateText} · ${payerName} จ่าย · หาร ${partLabel}${splitBadge}`
-        : `${payerName} จ่าย · หาร ${partLabel}${splitBadge}`;
+        ? tr(
+            `${dateText} · ${payerName} จ่าย · หาร ${partLabel}${splitBadge}`,
+            `${dateText} · Paid by ${payerName} · Split ${partLabel}${splitBadge}`
+          )
+        : tr(
+            `${payerName} จ่าย · หาร ${partLabel}${splitBadge}`,
+            `Paid by ${payerName} · Split ${partLabel}${splitBadge}`
+          );
       const recorderText =
-        showRecorder && exp.createdByName ? `บันทึกโดย: ${exp.createdByName}` : "";
+        showRecorder && exp.createdByName
+          ? tr(`บันทึกโดย: ${exp.createdByName}`, `Added by: ${exp.createdByName}`)
+          : "";
       const recorderH = recorderText ? 34 : 0;
       const rowH = Math.max(tLayout.height + 6 + 32 + recorderH, 68) + 20;
       return {
@@ -495,8 +592,14 @@
     curY = drawSectionHeader(ctx, {
       y: curY,
       accentColor: "#10B981",
-      title: "สรุปการโอนเงิน",
-      rightBadge: settlements.length > 0 ? `${settlements.length} รายการโอน` : null,
+      title: tr("สรุปการโอนเงิน", "Settlements"),
+      rightBadge:
+        settlements.length > 0
+          ? tr(
+              `${settlements.length} รายการโอน`,
+              `${settlements.length} ${settlements.length === 1 ? "transfer" : "transfers"}`
+            )
+          : null,
       rightBadgeBg: "#ECFDF5",
       rightBadgeFg: "#059669"
     });
@@ -510,7 +613,11 @@
       ctx.fillStyle = "#047857";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("ยอดสมดุลแล้ว ไม่ต้องโอนเงินเพิ่มเติม", IMG_WIDTH / 2, curY + 45);
+      ctx.fillText(
+        tr("ยอดสมดุลแล้ว ไม่ต้องโอนเงินเพิ่มเติม", "All settled! No transfers needed."),
+        IMG_WIDTH / 2,
+        curY + 45
+      );
       ctx.restore();
       curY += 90;
     } else {
@@ -529,8 +636,11 @@
       curY = drawSectionHeader(ctx, {
         y: curY,
         accentColor: "#4F46E5",
-        title: "รายละเอียดรายคน",
-        rightBadge: `${balances.length} คน/กลุ่ม`,
+        title: tr("รายละเอียดรายคน", "Member Balances"),
+        rightBadge: tr(
+          `${balances.length} คน/กลุ่ม`,
+          `${balances.length} ${balances.length === 1 ? "member" : "members"}`
+        ),
         rightBadgeBg: "#EEF2FF",
         rightBadgeFg: "#4F46E5"
       });
@@ -550,8 +660,11 @@
       curY = drawSectionHeader(ctx, {
         y: curY,
         accentColor: "#14B8A6",
-        title: "สัดส่วนตามหมวดหมู่",
-        rightBadge: `${catStats.length} หมวด`,
+        title: tr("สัดส่วนตามหมวดหมู่", "Spending by Category"),
+        rightBadge: tr(
+          `${catStats.length} หมวด`,
+          `${catStats.length} ${catStats.length === 1 ? "category" : "categories"}`
+        ),
         rightBadgeBg: "#CCFBF1",
         rightBadgeFg: "#0F766E"
       });
@@ -601,7 +714,7 @@
       curY = drawSectionHeader(ctx, {
         y: curY,
         accentColor: "#F59E0B",
-        title: `รายการค่าใช้จ่าย (${expenses.length})`,
+        title: tr(`รายการค่าใช้จ่าย (${expenses.length})`, `Expenses (${expenses.length})`),
         rightBadge: null
       });
       curY += 16;
@@ -621,7 +734,10 @@
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         ctx.fillText(
-          `และอีก ${expenses.length - MAX_EXPENSE_ROWS} รายการ...`,
+          tr(
+            `และอีก ${expenses.length - MAX_EXPENSE_ROWS} รายการ...`,
+            `and ${expenses.length - MAX_EXPENSE_ROWS} more...`
+          ),
           IMG_WIDTH / 2,
           curY + 6
         );
@@ -640,7 +756,7 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     ctx.fillText(
-      `Trip Expense Calculator  •  ${helpers.formatThaiDate(Date.now())}`,
+      `Trip Expense Calculator  •  ${formatSummaryDate(Date.now(), helpers, false)}`,
       IMG_WIDTH / 2,
       curY
     );
@@ -707,7 +823,7 @@
 
     const tagFont = makeFont(600, 28);
     ctx.font = tagFont;
-    const tagText = "สรุปค่าใช้จ่ายทริป";
+    const tagText = tr("สรุปค่าใช้จ่ายทริป", "Trip Expense Summary");
     const tagW = ctx.measureText(tagText).width + 38;
     fillRoundRect(ctx, CONTENT_LEFT, y, tagW, 46, 23, "rgba(255, 255, 255, 0.18)");
     ctx.fillStyle = "#FFFFFF";
@@ -720,7 +836,7 @@
     ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
-    ctx.fillText(helpers.formatThaiDate(Date.now()), CONTENT_RIGHT, y + 23);
+    ctx.fillText(formatSummaryDate(Date.now(), helpers, false), CONTENT_RIGHT, y + 23);
     ctx.restore();
 
     y += 46 + 20;
@@ -735,7 +851,7 @@
     ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText("ยอดค่าใช้จ่ายรวมทั้งหมด", CONTENT_LEFT, y);
+    ctx.fillText(tr("ยอดค่าใช้จ่ายรวมทั้งหมด", "Total Trip Expenses"), CONTENT_LEFT, y);
     y += 36;
 
     drawWrappedLayout(ctx, totalLayout, CONTENT_LEFT, y, "#FFFFFF");

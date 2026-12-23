@@ -7,7 +7,7 @@
   <meta name="description" content="เว็บแอปหารค่าใช้จ่ายทริป คำนวณยอดหารตามจำนวนคน สรุปยอดโอนพร้อมเพย์ แชร์เข้า LINE และซิงค์ข้อมูลผ่าน Cloud" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>หารค่าใช้จ่ายทริป — Trip Expense Calculator</title>
+  <title data-en="Trip Expense Calculator — Split Trip Bills">หารค่าใช้จ่ายทริป — Trip Expense Calculator</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
@@ -25,12 +25,12 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261223_15" />
+  <link rel="stylesheet" href="./styles.css?v=20261223_17" />
 </head>
 <body>
   <div class="app-shell">
     <!-- HOME SCREEN VIEW -->
-    <section id="homeView" class="home-view" aria-label="หน้าแรก">
+    <section id="homeView" class="home-view" aria-label="หน้าแรก" data-en-aria="Home">
       <header class="home-hero">
         <div class="hero-bg home-hero-bg" aria-hidden="true">
           <div class="hero-glow"></div>
@@ -39,27 +39,29 @@
         <div class="home-hero-content">
           <div class="hero-topbar">
             <div class="brand-badge" aria-hidden="true">🏕️</div>
-            <h1 class="brand-title home-brand-title">หารค่าทริป</h1>
+            <h1 class="brand-title home-brand-title" data-en="Trip Split">หารค่าทริป</h1>
 
-            <button type="button" id="btnHomeToggleTheme" class="hero-icon-btn" title="สลับโหมดสี" aria-label="สลับโหมดสี">
+            <button type="button" id="btnHomeToggleLang" class="hero-icon-btn hero-lang-btn" title="เปลี่ยนภาษาเป็นอังกฤษ" aria-label="เปลี่ยนภาษาเป็นอังกฤษ">TH</button>
+
+            <button type="button" id="btnHomeToggleTheme" class="hero-icon-btn" title="สลับโหมดสี" aria-label="สลับโหมดสี" data-en-title="Toggle theme" data-en-aria="Toggle theme">
               <span class="material-symbols-rounded" id="homeThemeIcon">dark_mode</span>
             </button>
 
             <div class="profile-container" id="homeProfileContainer">
               <button type="button" id="btnHomeSignIn" class="home-guest-pill">
                 <span class="material-symbols-rounded">person_outline</span>
-                <span>Guest · เข้าสู่ระบบ</span>
+                <span data-en="Guest · Sign in">Guest · เข้าสู่ระบบ</span>
               </button>
 
               <div id="homeUserProfileWrap" class="user-profile-wrap hidden">
-                <button type="button" id="btnHomeProfileAvatar" class="home-cloud-pill" aria-label="โปรไฟล์ผู้ใช้ Cloud">
+                <button type="button" id="btnHomeProfileAvatar" class="home-cloud-pill" aria-label="โปรไฟล์ผู้ใช้ Cloud" data-en-aria="Cloud user profile">
                   <img id="homeUserAvatarImg" class="home-cloud-avatar hidden" alt="โปรไฟล์" referrerpolicy="no-referrer" />
                   <div id="homeUserAvatarFallback" class="avatar-circle home-cloud-avatar-fallback"></div>
                   <div class="home-cloud-meta">
                     <span class="home-cloud-title">Cloud</span>
                     <span class="home-cloud-sub">
                       <span class="material-symbols-rounded">cloud_done</span>
-                      <span>ซิงค์แล้ว</span>
+                      <span data-en="Synced">ซิงค์แล้ว</span>
                     </span>
                   </div>
                 </button>
@@ -71,7 +73,7 @@
                   <div class="dropdown-divider"></div>
                   <button type="button" id="btnHomeSignOut" class="dropdown-item">
                     <span class="material-symbols-rounded">logout</span>
-                    <span>ออกจากระบบ</span>
+                    <span data-en="Sign out">ออกจากระบบ</span>
                   </button>
                 </div>
               </div>
@@ -79,19 +81,19 @@
           </div>
 
           <div class="home-greeting">
-            <h2 id="homeGreetingTitle" class="home-greeting-title">พร้อมหารค่าทริปแล้วหรือยัง? 👋</h2>
-            <p id="homeGreetingSub" class="home-greeting-sub">ใช้งานแบบ Guest ได้ทันที (เก็บในเครื่อง) หรือเข้าสู่ระบบเพื่อซิงค์ Cloud</p>
+            <h2 id="homeGreetingTitle" class="home-greeting-title" data-en="Ready to split trip expenses? 👋">พร้อมหารค่าทริปแล้วหรือยัง? 👋</h2>
+            <p id="homeGreetingSub" class="home-greeting-sub" data-en="Use as Guest right away (saved locally) or sign in to sync with Cloud">ใช้งานแบบ Guest ได้ทันที (เก็บในเครื่อง) หรือเข้าสู่ระบบเพื่อซิงค์ Cloud</p>
           </div>
         </div>
       </header>
 
       <main class="home-content">
         <!-- 1. Latest Trip Highlight Card -->
-        <section id="homeLatestCard" class="app-card home-latest-card hidden" aria-label="ทริปล่าสุด">
+        <section id="homeLatestCard" class="app-card home-latest-card hidden" aria-label="ทริปล่าสุด" data-en-aria="Latest trip">
           <div class="home-latest-top">
             <div class="home-latest-label-wrap">
               <span id="homeLatestDot" class="home-latest-dot"></span>
-              <span id="homeLatestSectionLabel" class="home-latest-section-label">ทริปล่าสุดของคุณ</span>
+              <span id="homeLatestSectionLabel" class="home-latest-section-label" data-en="Your latest trip">ทริปล่าสุดของคุณ</span>
             </div>
             <span id="homeLatestBadge" class="home-status-pill">Cloud</span>
           </div>
@@ -105,11 +107,11 @@
 
           <div class="home-latest-footer">
             <div>
-              <div class="home-latest-total-label">ยอดรวมปัจจุบัน</div>
+              <div class="home-latest-total-label" data-en="Current total">ยอดรวมปัจจุบัน</div>
               <div id="homeLatestTotal" class="home-latest-total">฿0</div>
             </div>
             <button type="button" id="btnHomeContinueLatest" class="btn btn-primary">
-              <span>ใช้ทริปนี้ต่อ</span>
+              <span data-en="Continue trip">ใช้ทริปนี้ต่อ</span>
               <span class="material-symbols-rounded">arrow_forward</span>
             </button>
           </div>
@@ -122,8 +124,8 @@
               <span class="material-symbols-rounded">add</span>
             </div>
             <div class="home-action-text">
-              <div class="home-action-title">สร้างทริปใหม่</div>
-              <div class="home-action-sub">เริ่มหารบิลเปล่าๆ</div>
+              <div class="home-action-title" data-en="New trip">สร้างทริปใหม่</div>
+              <div class="home-action-sub" data-en="Start a fresh split">เริ่มหารบิลเปล่าๆ</div>
             </div>
           </button>
 
@@ -132,8 +134,8 @@
               <span class="material-symbols-rounded">history</span>
             </div>
             <div class="home-action-text">
-              <div class="home-action-title">ประวัติทริป</div>
-              <div id="homeHistorySub" class="home-action-sub">เข้าสู่ระบบเพื่อดู</div>
+              <div class="home-action-title" data-en="Trip history">ประวัติทริป</div>
+              <div id="homeHistorySub" class="home-action-sub" data-en="Sign in to view">เข้าสู่ระบบเพื่อดู</div>
             </div>
           </button>
         </div>
@@ -142,16 +144,16 @@
         <section id="homeEmptyStartCard" class="app-card home-empty-card hidden">
           <div class="empty-state">
             <div class="empty-emoji-circle">🗺️</div>
-            <h3 class="empty-title">ยังไม่มีทริปล่าสุด</h3>
-            <p class="empty-message">สร้างทริปแรกเพื่อเริ่มจดบิลและหารค่าใช้จ่ายกับเพื่อนได้ทันที</p>
+            <h3 class="empty-title" data-en="No recent trips yet">ยังไม่มีทริปล่าสุด</h3>
+            <p class="empty-message" data-en="Create your first trip to start tracking bills and splitting costs with friends">สร้างทริปแรกเพื่อเริ่มจดบิลและหารค่าใช้จ่ายกับเพื่อนได้ทันที</p>
           </div>
           <button type="button" id="btnHomeEmptyNewTrip" class="btn btn-primary btn-block btn-lg">
             <span class="material-symbols-rounded">add</span>
-            <span>สร้างทริปใหม่</span>
+            <span data-en="Create new trip">สร้างทริปใหม่</span>
           </button>
           <button type="button" id="btnHomeEmptySecondary" class="btn btn-outlined btn-block">
             <span class="material-symbols-rounded" id="homeEmptySecondaryIcon">login</span>
-            <span id="homeEmptySecondaryText">เข้าสู่ระบบเพื่อดึงประวัติจาก Cloud</span>
+            <span id="homeEmptySecondaryText" data-en="Sign in to load history from Cloud">เข้าสู่ระบบเพื่อดึงประวัติจาก Cloud</span>
           </button>
         </section>
 
@@ -159,11 +161,11 @@
         <div class="home-shortcuts-row">
           <button type="button" id="btnHomeFriendBook" class="home-mini-shortcut">
             <span class="material-symbols-rounded is-teal">contacts</span>
-            <span id="homeFriendBookLabel">สมุดเพื่อน</span>
+            <span id="homeFriendBookLabel" data-en="Friend Book">สมุดเพื่อน</span>
           </button>
           <button type="button" id="btnHomeJoinLink" class="home-mini-shortcut">
             <span class="material-symbols-rounded is-violet">link</span>
-            <span>เข้าร่วมลิงก์เชิญ</span>
+            <span data-en="Join invite link">เข้าร่วมลิงก์เชิญ</span>
           </button>
         </div>
 
@@ -172,35 +174,50 @@
             <span class="material-symbols-rounded">menu_book</span>
           </div>
           <div class="home-guide-link-text">
-            <div class="home-guide-link-title">วิธีใช้งาน</div>
-            <div class="home-guide-link-sub">คู่มือเพิ่มเพื่อน หารบิล QR พร้อมเพย์ และแชร์ทริป</div>
+            <div class="home-guide-link-title" data-en="How to use">วิธีใช้งาน</div>
+            <div class="home-guide-link-sub" data-en="Guide for adding friends, splitting bills, PromptPay QR, and sharing trips">คู่มือเพิ่มเพื่อน หารบิล QR พร้อมเพย์ และแชร์ทริป</div>
           </div>
           <span class="material-symbols-rounded home-guide-link-arrow">chevron_right</span>
         </a>
 
         <!-- 4A. Recent Cloud History Preview (Signed In) -->
-        <section id="homeRecentCard" class="app-card home-recent-card hidden" aria-label="ประวัติล่าสุด">
+        <section id="homeRecentCard" class="app-card home-recent-card hidden" aria-label="ประวัติล่าสุด" data-en-aria="Recent history">
           <div class="home-recent-header">
-            <h3 class="home-recent-title">ประวัติล่าสุด</h3>
-            <button type="button" id="btnHomeSeeAllHistory" class="btn-text">ดูทั้งหมด</button>
+            <h3 class="home-recent-title" data-en="Recent history">ประวัติล่าสุด</h3>
+            <button type="button" id="btnHomeSeeAllHistory" class="btn-text" data-en="See all">ดูทั้งหมด</button>
           </div>
           <div id="homeRecentList" class="home-recent-list"></div>
         </section>
 
         <!-- 4B. Guest Mode Notice (Signed Out) -->
-        <section id="homeGuestNoticeCard" class="home-guest-notice hidden" aria-label="สถานะโหมด Guest">
+        <section id="homeGuestNoticeCard" class="home-guest-notice hidden" aria-label="สถานะโหมด Guest" data-en-aria="Guest mode status">
           <div class="home-guest-notice-icon">
             <span class="material-symbols-rounded">cloud_off</span>
           </div>
           <div class="home-guest-notice-text">
-            <div class="home-guest-notice-title">กำลังใช้งานแบบ Guest</div>
-            <div class="home-guest-notice-sub">ข้อมูลเก็บในเครื่องนี้เท่านั้น เข้าสู่ระบบ Google เพื่อซิงค์ Cloud และแชร์ทริปกับเพื่อน</div>
+            <div class="home-guest-notice-title" data-en="Using Guest mode">กำลังใช้งานแบบ Guest</div>
+            <div class="home-guest-notice-sub" data-en="Data is stored on this device only. Sign in with Google to sync to Cloud and share trips with friends">ข้อมูลเก็บในเครื่องนี้เท่านั้น เข้าสู่ระบบ Google เพื่อซิงค์ Cloud และแชร์ทริปกับเพื่อน</div>
           </div>
           <button type="button" id="btnHomeNoticeSignIn" class="btn btn-tonal btn-sm">
             <span class="material-symbols-rounded">login</span>
-            <span>ล็อกอิน</span>
+            <span data-en="Sign in">ล็อกอิน</span>
           </button>
         </section>
+
+        <!-- Support Developer (Ko-fi) -->
+        <a
+          href="https://ko-fi.com/pkstack"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="home-coffee-link"
+        >
+          <div class="home-coffee-icon" aria-hidden="true">☕</div>
+          <div class="home-coffee-text">
+            <div class="home-coffee-title" data-en="Buy the developer a coffee">เลี้ยงกาแฟผู้พัฒนา</div>
+            <div class="home-coffee-sub" data-en="Enjoying this app? Support further development on Ko-fi">ชอบแอปนี้? เลี้ยงกาแฟเป็นกำลังใจพัฒนาต่อผ่าน Ko-fi</div>
+          </div>
+          <span class="material-symbols-rounded home-guide-link-arrow">open_in_new</span>
+        </a>
       </main>
     </section>
 
@@ -217,16 +234,18 @@
       <div class="hero-content">
         <!-- Top Bar -->
         <div class="hero-topbar">
-          <button type="button" id="btnBackToHome" class="hero-icon-btn hero-back-btn" title="กลับหน้าแรก" aria-label="กลับหน้าแรก">
+          <button type="button" id="btnBackToHome" class="hero-icon-btn hero-back-btn" title="กลับหน้าแรก" aria-label="กลับหน้าแรก" data-en-title="Back to Home" data-en-aria="Back to Home">
             <span class="material-symbols-rounded">arrow_back</span>
           </button>
-          <h1 class="brand-title">หารค่าทริป</h1>
+          <h1 class="brand-title" data-en="Trip Split">หารค่าทริป</h1>
 
-          <button type="button" id="btnHeroShareTrip" class="hero-icon-btn" title="แชร์ทริปให้เพื่อนช่วยกรอก" aria-label="แชร์ทริปให้เพื่อนช่วยกรอก">
+          <button type="button" id="btnHeroShareTrip" class="hero-icon-btn" title="แชร์ทริปให้เพื่อนช่วยกรอก" aria-label="แชร์ทริปให้เพื่อนช่วยกรอก" data-en-title="Share trip for collaboration" data-en-aria="Share trip for collaboration">
             <span class="material-symbols-rounded">group_add</span>
           </button>
 
-          <button type="button" id="btnToggleTheme" class="hero-icon-btn" title="สลับโหมดสี" aria-label="สลับโหมดสี">
+          <button type="button" id="btnToggleLang" class="hero-icon-btn hero-lang-btn" title="เปลี่ยนภาษาเป็นอังกฤษ" aria-label="เปลี่ยนภาษาเป็นอังกฤษ">TH</button>
+
+          <button type="button" id="btnToggleTheme" class="hero-icon-btn" title="สลับโหมดสี" aria-label="สลับโหมดสี" data-en-title="Toggle theme" data-en-aria="Toggle theme">
             <span class="material-symbols-rounded" id="themeIcon">dark_mode</span>
           </button>
 
@@ -234,18 +253,18 @@
           <div class="profile-container" id="profileContainer">
             <button type="button" id="btnSignIn" class="home-guest-pill">
               <span class="material-symbols-rounded">person_outline</span>
-              <span>Guest · เข้าสู่ระบบ</span>
+              <span data-en="Guest · Sign in">Guest · เข้าสู่ระบบ</span>
             </button>
 
             <div id="userProfileWrap" class="user-profile-wrap hidden">
-              <button type="button" id="btnProfileAvatar" class="home-cloud-pill" aria-label="โปรไฟล์ผู้ใช้ Cloud">
+              <button type="button" id="btnProfileAvatar" class="home-cloud-pill" aria-label="โปรไฟล์ผู้ใช้ Cloud" data-en-aria="Cloud user profile">
                 <img id="userAvatarImg" class="home-cloud-avatar hidden" alt="โปรไฟล์" referrerpolicy="no-referrer" />
                 <div id="userAvatarFallback" class="avatar-circle home-cloud-avatar-fallback"></div>
                 <div class="home-cloud-meta">
                   <span class="home-cloud-title">Cloud</span>
                   <span class="home-cloud-sub">
                     <span class="material-symbols-rounded">cloud_done</span>
-                    <span>ซิงค์แล้ว</span>
+                    <span data-en="Synced">ซิงค์แล้ว</span>
                   </span>
                 </div>
               </button>
@@ -257,7 +276,7 @@
                 <div class="dropdown-divider"></div>
                 <button type="button" id="btnSignOut" class="dropdown-item">
                   <span class="material-symbols-rounded">logout</span>
-                  <span>ออกจากระบบ</span>
+                  <span data-en="Sign out">ออกจากระบบ</span>
                 </button>
               </div>
             </div>
@@ -274,35 +293,37 @@
                 class="tripname-input"
                 placeholder="ตั้งชื่อทริป..."
                 aria-label="ชื่อทริป"
+                data-en-placeholder="Trip name..."
+                data-en-aria="Trip name"
                 autocomplete="off"
               />
-              <button type="button" id="btnClearTripName" class="tripname-clear-btn hidden" title="ลบชื่อทริป" aria-label="ลบชื่อทริป">
+              <button type="button" id="btnClearTripName" class="tripname-clear-btn hidden" title="ลบชื่อทริป" aria-label="ลบชื่อทริป" data-en-title="Clear trip name" data-en-aria="Clear trip name">
                 <span class="material-symbols-rounded">close</span>
               </button>
               <span class="material-symbols-rounded tripname-edit-icon" id="tripNameEditIcon" aria-hidden="true">edit</span>
             </div>
-            <button type="button" id="btnSetToday" class="hero-today-chip" title="ตั้งเป็นวันที่วันนี้">
+            <button type="button" id="btnSetToday" class="hero-today-chip" title="ตั้งเป็นวันที่วันนี้" data-en-title="Set to today's date">
               <span class="material-symbols-rounded">today</span>
-              <span>วันนี้</span>
+              <span data-en="Today">วันนี้</span>
             </button>
           </div>
           <div id="tripNameWarning" class="tripname-warning hidden" role="alert">
             <span class="material-symbols-rounded">warning</span>
-            <span>ชื่อทริปว่างอยู่ กรุณากรอกชื่อทริป</span>
+            <span data-en="Trip name is empty. Please enter a trip name">ชื่อทริปว่างอยู่ กรุณากรอกชื่อทริป</span>
           </div>
         </div>
 
         <!-- Big Total & Stat Pills -->
         <div class="hero-total-section">
-          <div class="hero-total-label">ยอดรวมทั้งหมด</div>
+          <div class="hero-total-label" data-en="Total expenses">ยอดรวมทั้งหมด</div>
           <div class="hero-total-row">
             <span class="hero-currency">฿</span>
             <span id="heroTotalAmount" class="hero-total-value">0</span>
           </div>
           <div class="hero-pills-row">
-            <span class="hero-pill" id="pillHeadcount">👥 0 คน</span>
-            <span class="hero-pill" id="pillExpenseCount">🧾 0 รายการ</span>
-            <span class="hero-pill hidden" id="pillAvgPerPerson">≈ ฿0/คน</span>
+            <span class="hero-pill" id="pillHeadcount" data-en="👥 0 people">👥 0 คน</span>
+            <span class="hero-pill" id="pillExpenseCount" data-en="🧾 0 items">🧾 0 รายการ</span>
+            <span class="hero-pill hidden" id="pillAvgPerPerson" data-en="≈ ฿0/person">≈ ฿0/คน</span>
           </div>
         </div>
       </div>
@@ -314,14 +335,14 @@
             <div class="qa-icon-box qa-indigo">
               <span class="material-symbols-rounded">contacts</span>
             </div>
-            <span class="qa-label" id="qaFriendBookLabel">สมุดเพื่อน</span>
+            <span class="qa-label" id="qaFriendBookLabel" data-en="Friends">สมุดเพื่อน</span>
           </button>
 
           <button type="button" id="qaHistory" class="quick-action-btn">
             <div class="qa-icon-box qa-amber">
               <span class="material-symbols-rounded">history</span>
             </div>
-            <span class="qa-label" id="qaHistoryLabel">ประวัติ</span>
+            <span class="qa-label" id="qaHistoryLabel" data-en="History">ประวัติ</span>
           </button>
 
           <button type="button" id="qaSaveCloud" class="quick-action-btn">
@@ -329,14 +350,14 @@
               <span class="material-symbols-rounded" id="qaSaveIcon">cloud_upload</span>
               <div class="spinner spinner-sm hidden" id="qaSaveSpinner"></div>
             </div>
-            <span class="qa-label" id="qaSaveLabel">บันทึก Cloud</span>
+            <span class="qa-label" id="qaSaveLabel" data-en="Save Cloud">บันทึก Cloud</span>
           </button>
 
           <button type="button" id="qaNewTrip" class="quick-action-btn">
             <div class="qa-icon-box qa-rose">
               <span class="material-symbols-rounded">restart_alt</span>
             </div>
-            <span class="qa-label">เริ่มใหม่</span>
+            <span class="qa-label" data-en="New trip">เริ่มใหม่</span>
           </button>
         </div>
       </div>
@@ -345,40 +366,40 @@
     <!-- MAIN CONTENT CARDS -->
     <main class="main-content">
       <!-- SHARED TRIP LIVE STATUS BANNER -->
-      <section id="sharedTripBanner" class="shared-trip-banner hidden" aria-label="สถานะทริปที่แชร์">
+      <section id="sharedTripBanner" class="shared-trip-banner hidden" aria-label="สถานะทริปที่แชร์" data-en-aria="Shared trip status">
         <div class="shared-banner-left">
           <div class="shared-banner-status">
             <span class="shared-live-dot" id="sharedBannerDot"></span>
-            <span id="sharedBannerTitle">ทริปแชร์ร่วมกัน</span>
-            <span class="shared-role-badge" id="sharedBannerRole">เจ้าของ</span>
+            <span id="sharedBannerTitle" data-en="Shared trip">ทริปแชร์ร่วมกัน</span>
+            <span class="shared-role-badge" id="sharedBannerRole" data-en="Owner">เจ้าของ</span>
           </div>
-          <div class="shared-banner-sub" id="sharedBannerSub">ซิงค์สดอัตโนมัติ · 1 คนมีสิทธิ์</div>
+          <div class="shared-banner-sub" id="sharedBannerSub" data-en="Live auto-sync · 1 person has access">ซิงค์สดอัตโนมัติ · 1 คนมีสิทธิ์</div>
         </div>
         <div class="shared-banner-right">
           <div class="shared-avatar-stack" id="sharedBannerAvatars"></div>
           <button type="button" id="btnBannerManageShare" class="btn-shared-manage">
             <span class="material-symbols-rounded">group</span>
-            <span>จัดการ</span>
+            <span data-en="Manage">จัดการ</span>
           </button>
         </div>
       </section>
 
       <!-- 1. MEMBERS CARD -->
-      <section class="app-card members-card" id="membersCard" aria-label="สมาชิกในทริป">
+      <section class="app-card members-card" id="membersCard" aria-label="สมาชิกในทริป" data-en-aria="Trip members">
         <div id="membersEmptyState" class="members-empty-wrap">
           <div class="empty-state">
             <div class="empty-emoji-circle">👋</div>
-            <h2 class="empty-title">ยังไม่มีเพื่อนในทริป</h2>
-            <p class="empty-message">เพิ่มเพื่อนใหม่ หรือดึงรายชื่อจากสมุดเพื่อนได้ในคลิกเดียว</p>
+            <h2 class="empty-title" data-en="No friends in this trip yet">ยังไม่มีเพื่อนในทริป</h2>
+            <p class="empty-message" data-en="Add a new friend or pull from your Friend Book in one tap">เพิ่มเพื่อนใหม่ หรือดึงรายชื่อจากสมุดเพื่อนได้ในคลิกเดียว</p>
           </div>
           <div class="members-empty-actions">
             <button type="button" id="btnEmptyAddMember" class="btn btn-primary btn-flex">
               <span class="material-symbols-rounded">person_add</span>
-              <span>เพิ่มเพื่อน</span>
+              <span data-en="Add friend">เพิ่มเพื่อน</span>
             </button>
             <button type="button" id="btnEmptyAddAllBook" class="btn btn-tonal btn-flex hidden">
               <span class="material-symbols-rounded">contacts</span>
-              <span id="btnEmptyAddAllBookText">ดึงจากสมุด (0)</span>
+              <span id="btnEmptyAddAllBookText" data-en="From book (0)">ดึงจากสมุด (0)</span>
             </button>
           </div>
         </div>
@@ -389,13 +410,13 @@
       </section>
 
       <!-- 2. EXPENSES CARD -->
-      <section class="app-card" id="expensesCard" aria-label="รายการค่าใช้จ่าย">
+      <section class="app-card" id="expensesCard" aria-label="รายการค่าใช้จ่าย" data-en-aria="Expenses">
         <div class="section-header">
           <div class="section-header-text">
-            <h2 class="section-title">รายการค่าใช้จ่าย</h2>
-            <p class="section-subtitle" id="expensesSubtitle">จดบิลและสลิปของทริป</p>
+            <h2 class="section-title" data-en="Expenses">รายการค่าใช้จ่าย</h2>
+            <p class="section-subtitle" id="expensesSubtitle" data-en="Track trip bills and receipts">จดบิลและสลิปของทริป</p>
           </div>
-          <button type="button" id="btnSectionAddExpense" class="btn-text hidden">+ เพิ่มรายการ</button>
+          <button type="button" id="btnSectionAddExpense" class="btn-text hidden" data-en="+ Add expense">+ เพิ่มรายการ</button>
         </div>
 
         <!-- Expense Search / Sort / Filter Toolbar -->
@@ -403,20 +424,20 @@
           <div class="expenses-toolbar-top">
             <div class="expense-search-wrap">
               <span class="material-symbols-rounded">search</span>
-              <input type="text" id="expenseSearchInput" placeholder="ค้นหารายการ, คนจ่าย, ผู้บันทึก..." autocomplete="off" />
-              <button type="button" id="btnClearExpenseSearch" class="search-clear-btn hidden" aria-label="ล้างคำค้นหา">
+              <input type="text" id="expenseSearchInput" placeholder="ค้นหารายการ, คนจ่าย, ผู้บันทึก..." data-en-placeholder="Search expense, payer, recorder..." autocomplete="off" />
+              <button type="button" id="btnClearExpenseSearch" class="search-clear-btn hidden" aria-label="ล้างคำค้นหา" data-en-aria="Clear search">
                 <span class="material-symbols-rounded">close</span>
               </button>
             </div>
-            <select id="expenseSortSelect" class="expense-sort-select" aria-label="เรียงลำดับรายการ">
-              <option value="date_desc">วันที่ใหม่ → เก่า</option>
-              <option value="date_asc">วันที่เก่า → ใหม่</option>
-              <option value="amount_desc">ยอดมาก → น้อย</option>
-              <option value="amount_asc">ยอดน้อย → มาก</option>
+            <select id="expenseSortSelect" class="expense-sort-select" aria-label="เรียงลำดับรายการ" data-en-aria="Sort expenses">
+              <option value="date_desc" data-en="Date: Newest → Oldest">วันที่ใหม่ → เก่า</option>
+              <option value="date_asc" data-en="Date: Oldest → Newest">วันที่เก่า → ใหม่</option>
+              <option value="amount_desc" data-en="Amount: High → Low">ยอดมาก → น้อย</option>
+              <option value="amount_asc" data-en="Amount: Low → High">ยอดน้อย → มาก</option>
             </select>
           </div>
           <div id="expenseFilterChips" class="expense-filter-chips"></div>
-          <div id="expenseFilterEmpty" class="expense-filter-empty hidden">
+          <div id="expenseFilterEmpty" class="expense-filter-empty hidden" data-en="No expenses match the current filter">
             ไม่พบรายการที่ตรงกับตัวกรอง
           </div>
         </div>
@@ -424,10 +445,10 @@
         <div id="expensesEmptyState">
           <div class="empty-state">
             <div class="empty-emoji-circle">🧾</div>
-            <h3 class="empty-title">ยังไม่มีรายการค่าใช้จ่าย</h3>
-            <p class="empty-message" id="expensesEmptyMsg">เพิ่มสมาชิกในทริปด้านบนก่อน แล้วจึงบันทึกรายการ</p>
+            <h3 class="empty-title" data-en="No expenses yet">ยังไม่มีรายการค่าใช้จ่าย</h3>
+            <p class="empty-message" id="expensesEmptyMsg" data-en="Add trip members above first, then record your expenses">เพิ่มสมาชิกในทริปด้านบนก่อน แล้วจึงบันทึกรายการ</p>
           </div>
-          <button type="button" id="btnFirstExpense" class="btn btn-primary btn-block hidden">
+          <button type="button" id="btnFirstExpense" class="btn btn-primary btn-block hidden" data-en="Add first expense">
             เพิ่มรายการแรก
           </button>
         </div>
@@ -436,47 +457,47 @@
       </section>
 
       <!-- 3. BALANCES CARD -->
-      <section class="app-card" id="balancesCard" aria-label="สรุปยอดรายคน">
+      <section class="app-card" id="balancesCard" aria-label="สรุปยอดรายคน" data-en-aria="Individual balances">
         <div class="section-header">
           <div class="section-header-text">
-            <h2 class="section-title">สรุปยอดรายคน</h2>
-            <p class="section-subtitle">ยอดที่จ่ายจริง เทียบกับส่วนที่ต้องหาร</p>
+            <h2 class="section-title" data-en="Individual Balances">สรุปยอดรายคน</h2>
+            <p class="section-subtitle" data-en="Amount paid vs. share owed">ยอดที่จ่ายจริง เทียบกับส่วนที่ต้องหาร</p>
           </div>
         </div>
 
         <div id="balancesEmptyState" class="empty-state">
           <div class="empty-emoji-circle">📊</div>
-          <h3 class="empty-title">ยังไม่มีข้อมูลสรุปยอด</h3>
-          <p class="empty-message">เพิ่มสมาชิกและรายการค่าใช้จ่ายเพื่อดูยอดรายคน</p>
+          <h3 class="empty-title" data-en="No balance summary yet">ยังไม่มีข้อมูลสรุปยอด</h3>
+          <p class="empty-message" data-en="Add members and expenses to see individual balances">เพิ่มสมาชิกและรายการค่าใช้จ่ายเพื่อดูยอดรายคน</p>
         </div>
 
         <div id="balancesList" class="items-list hidden"></div>
       </section>
 
       <!-- 4. SETTLEMENTS CARD -->
-      <section class="app-card" id="settlementsCard" aria-label="สรุปการโอนเงิน">
+      <section class="app-card" id="settlementsCard" aria-label="สรุปการโอนเงิน" data-en-aria="Settlements">
         <div class="section-header">
           <div class="section-header-text">
-            <h2 class="section-title">สรุปการโอนเงิน</h2>
-            <p class="section-subtitle" id="settlementsSubtitle">เคลียร์ยอดเรียบร้อย</p>
+            <h2 class="section-title" data-en="Settlements">สรุปการโอนเงิน</h2>
+            <p class="section-subtitle" id="settlementsSubtitle" data-en="All settled up">เคลียร์ยอดเรียบร้อย</p>
           </div>
         </div>
 
         <div id="settlementsEmptyState" class="empty-state">
           <div class="empty-emoji-circle">🎉</div>
-          <h3 class="empty-title">ยอดสมดุลแล้ว</h3>
-          <p class="empty-message">ไม่มีรายการที่ต้องโอนเงินเพิ่มเติม</p>
+          <h3 class="empty-title" data-en="All balanced">ยอดสมดุลแล้ว</h3>
+          <p class="empty-message" data-en="No further transfers needed">ไม่มีรายการที่ต้องโอนเงินเพิ่มเติม</p>
         </div>
 
         <div id="settlementsList" class="settlements-list hidden"></div>
       </section>
 
       <!-- 4.5 CATEGORY STATS CARD -->
-      <section class="app-card hidden" id="categoryStatsCard" aria-label="สถิติแยกตามหมวดหมู่">
+      <section class="app-card hidden" id="categoryStatsCard" aria-label="สถิติแยกตามหมวดหมู่" data-en-aria="Spending by category">
         <div class="section-header">
           <div class="section-header-text">
-            <h2 class="section-title">สถิติแยกตามหมวดหมู่</h2>
-            <p class="section-subtitle" id="categoryStatsSubtitle">ดูว่าทริปนี้ใช้เงินกับอะไรมากที่สุด</p>
+            <h2 class="section-title" data-en="Spending by Category">สถิติแยกตามหมวดหมู่</h2>
+            <p class="section-subtitle" id="categoryStatsSubtitle" data-en="See where most of the trip budget went">ดูว่าทริปนี้ใช้เงินกับอะไรมากที่สุด</p>
           </div>
           <span class="hero-pill category-top-pill hidden" id="categoryTopPill"></span>
         </div>
@@ -485,56 +506,67 @@
       </section>
 
       <!-- 5. SHARE & EXPORT CARD -->
-      <section class="app-card" id="exportCard" aria-label="แชร์สรุปและบันทึก">
+      <section class="app-card" id="exportCard" aria-label="แชร์สรุปและบันทึก" data-en-aria="Share summary and save">
         <div class="section-header">
           <div class="section-header-text">
-            <h2 class="section-title">แชร์สรุป &amp; บันทึก</h2>
-            <p class="section-subtitle">เลือกแชร์เป็นข้อความสำหรับ LINE หรือแชร์ออกเป็นรูปภาพสวยๆ</p>
+            <h2 class="section-title" data-en="Share Summary &amp; Save">แชร์สรุป &amp; บันทึก</h2>
+            <p class="section-subtitle" data-en="Share as a LINE-ready message or export as a clean summary image">เลือกแชร์เป็นข้อความสำหรับ LINE หรือแชร์ออกเป็นรูปภาพสวยๆ</p>
           </div>
         </div>
 
         <button type="button" id="btnCopyLineSummary" class="btn btn-line btn-block">
           <span class="material-symbols-rounded">content_copy</span>
-          <span>คัดลอกข้อความส่ง LINE</span>
+          <span data-en="Copy summary for LINE">คัดลอกข้อความส่ง LINE</span>
         </button>
 
         <div class="export-row-2">
           <button type="button" id="btnShareImageSummary" class="btn btn-tonal btn-flex">
             <span class="material-symbols-rounded">image</span>
-            <span>แชร์เป็นรูปภาพ</span>
+            <span data-en="Share image">แชร์เป็นรูปภาพ</span>
           </button>
           <button type="button" id="btnShareTextSummary" class="btn btn-outlined btn-flex">
             <span class="material-symbols-rounded">share</span>
-            <span>แชร์ข้อความ</span>
+            <span data-en="Share text">แชร์ข้อความ</span>
           </button>
         </div>
 
         <button type="button" id="btnExportCsv" class="btn btn-outlined btn-block">
           <span class="material-symbols-rounded">table_view</span>
-          <span>ส่งออกไฟล์ CSV (เปิดใน Excel ได้)</span>
+          <span data-en="Export CSV (Excel compatible)">ส่งออกไฟล์ CSV (เปิดใน Excel ได้)</span>
         </button>
 
         <button type="button" id="btnOpenShareTripSheet" class="btn btn-tonal btn-block">
           <span class="material-symbols-rounded">group_add</span>
-          <span id="btnOpenShareTripText">แชร์ทริปให้เพื่อนช่วยกรอก</span>
+          <span id="btnOpenShareTripText" data-en="Share trip for collaboration">แชร์ทริปให้เพื่อนช่วยกรอก</span>
         </button>
 
         <button type="button" id="btnBottomSaveCloud" class="btn btn-outlined btn-block">
           <span class="material-symbols-rounded">cloud_upload</span>
-          <span id="btnBottomSaveCloudText">บันทึกทริปขึ้น Cloud</span>
+          <span id="btnBottomSaveCloudText" data-en="Save trip to Cloud">บันทึกทริปขึ้น Cloud</span>
         </button>
 
-        <a href="./guide.html" class="guide-footer-link">
-          <span class="material-symbols-rounded">menu_book</span>
-          <span>วิธีใช้งานแอปหารค่าทริป</span>
-        </a>
+        <div class="footer-links-row">
+          <a href="./guide.html" class="guide-footer-link">
+            <span class="material-symbols-rounded">menu_book</span>
+            <span data-en="How to use">วิธีใช้งานแอป</span>
+          </a>
+          <a
+            href="https://ko-fi.com/pkstack"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="guide-footer-link is-coffee"
+          >
+            <span aria-hidden="true">☕</span>
+            <span data-en="Buy the developer a coffee">เลี้ยงกาแฟผู้พัฒนา</span>
+          </a>
+        </div>
       </section>
     </main>
 
     <!-- EXTENDED FLOATING ACTION BUTTON -->
-    <button type="button" id="fabAddExpense" class="extended-fab hidden" aria-label="เพิ่มรายการค่าใช้จ่าย">
+    <button type="button" id="fabAddExpense" class="extended-fab hidden" aria-label="เพิ่มรายการค่าใช้จ่าย" data-en-aria="Add expense">
       <span class="material-symbols-rounded">add</span>
-      <span>เพิ่มรายการ</span>
+      <span data-en="Add expense">เพิ่มรายการ</span>
     </button>
     </div> <!-- /#tripView -->
   </div>
@@ -549,30 +581,30 @@
       <div class="sheet-handle"></div>
       <div class="sheet-body">
         <div class="sheet-header">
-          <h3 id="addMemberTitle" class="sheet-title">เพิ่มเพื่อนร่วมทริป</h3>
-          <p class="sheet-subtitle">ระบบจะจำชื่อ รูปโปรไฟล์ และพร้อมเพย์ไว้ในสมุดเพื่อนให้อัตโนมัติ</p>
+          <h3 id="addMemberTitle" class="sheet-title" data-en="Add Trip Member">เพิ่มเพื่อนร่วมทริป</h3>
+          <p class="sheet-subtitle" data-en="Name, photo, and PromptPay are automatically saved to your Friend Book">ระบบจะจำชื่อ รูปโปรไฟล์ และพร้อมเพย์ไว้ในสมุดเพื่อนให้อัตโนมัติ</p>
         </div>
 
         <!-- Profile Photo Picker for New Member -->
         <div class="avatar-picker-row">
           <input type="file" id="addMemberAvatarInput" accept="image/*" class="hidden" />
-          <button type="button" id="btnPickAddMemberAvatar" class="avatar-picker-btn" title="เลือกรูปโปรไฟล์เพื่อน">
+          <button type="button" id="btnPickAddMemberAvatar" class="avatar-picker-btn" title="เลือกรูปโปรไฟล์เพื่อน" data-en-title="Choose friend profile photo">
             <div id="addMemberAvatarPreview" class="avatar-circle avatar-lg">?</div>
             <span class="avatar-camera-badge">
               <span class="material-symbols-rounded">photo_camera</span>
             </span>
           </button>
           <div class="avatar-picker-info">
-            <div class="avatar-picker-title">รูปโปรไฟล์เพื่อน (ไม่บังคับ)</div>
-            <div class="avatar-picker-sub">ช่วยให้แยกแยะง่ายขึ้นเวลาแชร์สรุปเป็นรูปภาพ</div>
+            <div class="avatar-picker-title" data-en="Profile photo (optional)">รูปโปรไฟล์เพื่อน (ไม่บังคับ)</div>
+            <div class="avatar-picker-sub" data-en="Makes everyone easier to recognize in shared summary images">ช่วยให้แยกแยะง่ายขึ้นเวลาแชร์สรุปเป็นรูปภาพ</div>
             <div class="avatar-picker-actions">
               <button type="button" id="btnAddMemberUploadPhoto" class="btn-photo-chip">
                 <span class="material-symbols-rounded">upload</span>
-                <span id="btnAddMemberUploadPhotoText">อัปโหลดรูป</span>
+                <span id="btnAddMemberUploadPhotoText" data-en="Upload photo">อัปโหลดรูป</span>
               </button>
               <button type="button" id="btnClearAddMemberAvatar" class="btn-photo-chip btn-photo-remove hidden">
                 <span class="material-symbols-rounded">delete</span>
-                <span>ลบรูป</span>
+                <span data-en="Remove">ลบรูป</span>
               </button>
             </div>
           </div>
@@ -582,30 +614,30 @@
           <label class="app-textfield">
             <span class="material-symbols-rounded field-icon">person</span>
             <div class="field-inner">
-              <span class="field-label">ชื่อเพื่อน / กลุ่ม</span>
-              <input type="text" id="addMemberName" placeholder="เช่น นัท, คู่บอย-แก้ม" autocomplete="off" />
+              <span class="field-label" data-en="Name / Group">ชื่อเพื่อน / กลุ่ม</span>
+              <input type="text" id="addMemberName" placeholder="เช่น นัท, คู่บอย-แก้ม" data-en-placeholder="e.g., Alex, Sam &amp; Pat" autocomplete="off" />
             </div>
           </label>
 
           <label class="app-textfield">
             <span class="material-symbols-rounded field-icon">account_balance_wallet</span>
             <div class="field-inner">
-              <span class="field-label">พร้อมเพย์ (ไม่บังคับ)</span>
-              <input type="tel" id="addMemberPromptPay" placeholder="เบอร์โทร หรือเลขบัตรประชาชน" autocomplete="off" />
+              <span class="field-label" data-en="PromptPay (optional)">พร้อมเพย์ (ไม่บังคับ)</span>
+              <input type="tel" id="addMemberPromptPay" placeholder="เบอร์โทร หรือเลขบัตรประชาชน" data-en-placeholder="Phone number or National ID" autocomplete="off" />
             </div>
           </label>
 
           <div class="headcount-box">
             <div class="headcount-info">
-              <div class="headcount-title">นับเป็นกี่คน</div>
-              <div class="headcount-sub">สำหรับคู่รัก/ครอบครัวที่จ่ายรวมกัน</div>
+              <div class="headcount-title" data-en="Headcount">นับเป็นกี่คน</div>
+              <div class="headcount-sub" data-en="For couples or families paying together">สำหรับคู่รัก/ครอบครัวที่จ่ายรวมกัน</div>
             </div>
             <div class="stepper">
-              <button type="button" id="addMemberDec" class="stepper-btn" aria-label="ลดจำนวนคน">
+              <button type="button" id="addMemberDec" class="stepper-btn" aria-label="ลดจำนวนคน" data-en-aria="Decrease headcount">
                 <span class="material-symbols-rounded">remove</span>
               </button>
               <span id="addMemberHeadcountVal" class="stepper-val">1</span>
-              <button type="button" id="addMemberInc" class="stepper-btn" aria-label="เพิ่มจำนวนคน">
+              <button type="button" id="addMemberInc" class="stepper-btn" aria-label="เพิ่มจำนวนคน" data-en-aria="Increase headcount">
                 <span class="material-symbols-rounded">add</span>
               </button>
             </div>
@@ -614,17 +646,17 @@
 
         <button type="button" id="btnConfirmAddMember" class="btn btn-primary btn-block btn-lg" disabled>
           <span class="material-symbols-rounded">person_add</span>
-          <span>เพิ่มเข้าทริป</span>
+          <span data-en="Add to trip">เพิ่มเข้าทริป</span>
         </button>
 
         <div id="addMemberFromBookSection" class="from-book-section hidden">
           <div class="sheet-divider"></div>
           <div class="from-book-header">
             <div>
-              <div class="from-book-title">จากสมุดเพื่อน</div>
-              <div class="from-book-sub">แตะดึงเป็นกลุ่ม หรือแตะชื่อเพื่อดึงทีละคน</div>
+              <div class="from-book-title" data-en="From Friend Book">จากสมุดเพื่อน</div>
+              <div class="from-book-sub" data-en="Tap a group or tap names individually to add">แตะดึงเป็นกลุ่ม หรือแตะชื่อเพื่อดึงทีละคน</div>
             </div>
-            <button type="button" id="btnSheetAddAllBook" class="btn-text">เพิ่มทั้งหมด</button>
+            <button type="button" id="btnSheetAddAllBook" class="btn-text" data-en="Add all">เพิ่มทั้งหมด</button>
           </div>
           <div id="addMemberGroupChips" class="group-chips-scroll hidden"></div>
           <div id="addMemberBookChips" class="chips-flow"></div>
@@ -640,23 +672,23 @@
       <div class="sheet-body">
         <div class="member-edit-hero">
           <input type="file" id="editMemberAvatarInput" accept="image/*" class="hidden" />
-          <button type="button" id="btnPickEditMemberAvatar" class="avatar-picker-btn" title="เปลี่ยนรูปโปรไฟล์">
+          <button type="button" id="btnPickEditMemberAvatar" class="avatar-picker-btn" title="เปลี่ยนรูปโปรไฟล์" data-en-title="Change profile photo">
             <div id="editMemberAvatar" class="avatar-circle avatar-lg"></div>
             <span class="avatar-camera-badge">
               <span class="material-symbols-rounded">photo_camera</span>
             </span>
           </button>
           <div class="avatar-picker-info">
-            <h3 id="editMemberTitle" class="sheet-title">ชื่อสมาชิก</h3>
-            <p class="sheet-subtitle">แตะที่วงกลมเพื่อเปลี่ยนรูปโปรไฟล์</p>
+            <h3 id="editMemberTitle" class="sheet-title" data-en="Member Name">ชื่อสมาชิก</h3>
+            <p class="sheet-subtitle" data-en="Tap the circle to change profile photo">แตะที่วงกลมเพื่อเปลี่ยนรูปโปรไฟล์</p>
             <div class="avatar-picker-actions">
               <button type="button" id="btnEditMemberUploadPhoto" class="btn-photo-chip">
                 <span class="material-symbols-rounded">photo_camera</span>
-                <span id="btnEditMemberUploadPhotoText">เปลี่ยนรูป</span>
+                <span id="btnEditMemberUploadPhotoText" data-en="Change photo">เปลี่ยนรูป</span>
               </button>
               <button type="button" id="btnClearEditMemberAvatar" class="btn-photo-chip btn-photo-remove hidden">
                 <span class="material-symbols-rounded">delete</span>
-                <span>ลบรูป</span>
+                <span data-en="Remove">ลบรูป</span>
               </button>
             </div>
           </div>
@@ -666,7 +698,7 @@
           <label class="app-textfield">
             <span class="material-symbols-rounded field-icon">person</span>
             <div class="field-inner">
-              <span class="field-label">ชื่อ</span>
+              <span class="field-label" data-en="Name">ชื่อ</span>
               <input type="text" id="editMemberName" autocomplete="off" />
             </div>
           </label>
@@ -674,22 +706,22 @@
           <label class="app-textfield">
             <span class="material-symbols-rounded field-icon">account_balance_wallet</span>
             <div class="field-inner">
-              <span class="field-label">พร้อมเพย์</span>
-              <input type="tel" id="editMemberPromptPay" placeholder="เบอร์โทร หรือเลขบัตรประชาชน" autocomplete="off" />
+              <span class="field-label" data-en="PromptPay">พร้อมเพย์</span>
+              <input type="tel" id="editMemberPromptPay" placeholder="เบอร์โทร หรือเลขบัตรประชาชน" data-en-placeholder="Phone number or National ID" autocomplete="off" />
             </div>
           </label>
 
           <div class="headcount-box">
             <div class="headcount-info">
-              <div class="headcount-title">นับเป็นกี่คน</div>
-              <div class="headcount-sub">สำหรับคู่รัก/ครอบครัวที่จ่ายรวมกัน</div>
+              <div class="headcount-title" data-en="Headcount">นับเป็นกี่คน</div>
+              <div class="headcount-sub" data-en="For couples or families paying together">สำหรับคู่รัก/ครอบครัวที่จ่ายรวมกัน</div>
             </div>
             <div class="stepper">
-              <button type="button" id="editMemberDec" class="stepper-btn" aria-label="ลดจำนวนคน">
+              <button type="button" id="editMemberDec" class="stepper-btn" aria-label="ลดจำนวนคน" data-en-aria="Decrease headcount">
                 <span class="material-symbols-rounded">remove</span>
               </button>
               <span id="editMemberHeadcountVal" class="stepper-val">1</span>
-              <button type="button" id="editMemberInc" class="stepper-btn" aria-label="เพิ่มจำนวนคน">
+              <button type="button" id="editMemberInc" class="stepper-btn" aria-label="เพิ่มจำนวนคน" data-en-aria="Increase headcount">
                 <span class="material-symbols-rounded">add</span>
               </button>
             </div>
@@ -697,10 +729,10 @@
         </div>
 
         <div class="sheet-actions-row">
-          <button type="button" id="btnRemoveMember" class="btn btn-danger-outline btn-flex btn-lg">
+          <button type="button" id="btnRemoveMember" class="btn btn-danger-outline btn-flex btn-lg" data-en="Remove from trip">
             ลบออกจากทริป
           </button>
-          <button type="button" id="btnSaveMember" class="btn btn-primary btn-flex btn-lg">
+          <button type="button" id="btnSaveMember" class="btn btn-primary btn-flex btn-lg" data-en="Save">
             บันทึก
           </button>
         </div>
@@ -714,21 +746,21 @@
       <div class="sheet-handle"></div>
       <div class="sheet-body">
         <div class="sheet-header">
-          <h3 id="expenseSheetTitle" class="sheet-title">เพิ่มรายการค่าใช้จ่าย</h3>
-          <p id="expenseSheetSubtitle" class="sheet-subtitle">เลือกหมวดหมู่ ใส่ยอดเงิน และเลือกคนร่วมหาร</p>
+          <h3 id="expenseSheetTitle" class="sheet-title" data-en="Add Expense">เพิ่มรายการค่าใช้จ่าย</h3>
+          <p id="expenseSheetSubtitle" class="sheet-subtitle" data-en="Pick a category, enter the amount, and select who shares it">เลือกหมวดหมู่ ใส่ยอดเงิน และเลือกคนร่วมหาร</p>
         </div>
 
         <div id="expenseAuditStrip" class="expense-audit-strip hidden">
           <div id="expenseAuditAvatar" class="avatar-circle avatar-xs"></div>
           <div class="expense-audit-text">
-            <div id="expenseAuditLine">บันทึกโดย: -</div>
+            <div id="expenseAuditLine" data-en="Recorded by: -">บันทึกโดย: -</div>
             <div id="expenseAuditSub" class="expense-audit-sub hidden"></div>
           </div>
         </div>
 
         <div id="expenseReadOnlyNotice" class="share-notice-box share-notice-warn hidden">
           <span class="material-symbols-rounded">lock</span>
-          <span id="expenseReadOnlyNoticeText">ดูได้อย่างเดียว</span>
+          <span id="expenseReadOnlyNoticeText" data-en="View only">ดูได้อย่างเดียว</span>
         </div>
 
         <!-- Category Presets -->
@@ -737,22 +769,22 @@
         <div class="field-group">
           <label class="app-textfield">
             <div class="field-inner">
-              <span class="field-label">ชื่อรายการ</span>
-              <input type="text" id="expenseTitleInput" placeholder="เช่น ค่าอาหาร, ค่าน้ำมัน, ที่พัก" autocomplete="off" />
+              <span class="field-label" data-en="Expense title">ชื่อรายการ</span>
+              <input type="text" id="expenseTitleInput" placeholder="เช่น ค่าอาหาร, ค่าน้ำมัน, ที่พัก" data-en-placeholder="e.g., Dinner, Gas, Hotel" autocomplete="off" />
             </div>
           </label>
 
           <div class="amount-date-row">
             <label class="app-textfield amount-field">
               <div class="field-inner">
-                <span class="field-label">จำนวนเงิน (฿)</span>
+                <span class="field-label" data-en="Amount (฿)">จำนวนเงิน (฿)</span>
                 <input type="number" id="expenseAmountInput" placeholder="0.00" step="any" min="0" inputmode="decimal" />
               </div>
             </label>
 
-            <label class="date-picker-chip" title="เลือกวันที่">
+            <label class="date-picker-chip" title="เลือกวันที่" data-en-title="Select date">
               <span class="material-symbols-rounded date-chip-icon">calendar_today</span>
-              <span id="expenseDateDisplay" class="date-chip-text">วันนี้</span>
+              <span id="expenseDateDisplay" class="date-chip-text" data-en="Today">วันนี้</span>
               <input type="date" id="expenseDateInput" class="sr-only-date" />
             </label>
           </div>
@@ -760,32 +792,32 @@
 
         <!-- Payer Selection -->
         <div class="selector-section">
-          <div class="selector-label">ใครเป็นคนจ่าย?</div>
+          <div class="selector-label" data-en="Who paid?">ใครเป็นคนจ่าย?</div>
           <div id="expensePayerChips" class="payer-chips-scroll"></div>
         </div>
 
         <!-- Participants Selection & Split Mode -->
         <div class="selector-section">
           <div class="selector-header-row">
-            <div class="selector-label" id="expenseParticipantsLabel">ใครร่วมหารบ้าง? (0/0)</div>
+            <div class="selector-label" id="expenseParticipantsLabel" data-en="Who's splitting? (0/0)">ใครร่วมหารบ้าง? (0/0)</div>
             <div class="selector-quick-btns">
-              <button type="button" id="btnSelectAllParticipants" class="btn-text-sm">ทั้งหมด</button>
-              <button type="button" id="btnClearParticipants" class="btn-text-sm">ล้าง</button>
+              <button type="button" id="btnSelectAllParticipants" class="btn-text-sm" data-en="All">ทั้งหมด</button>
+              <button type="button" id="btnClearParticipants" class="btn-text-sm" data-en="Clear">ล้าง</button>
             </div>
           </div>
 
-          <div class="split-mode-tabs" id="expenseSplitModeTabs" role="tablist" aria-label="รูปแบบการหาร">
-            <button type="button" class="split-mode-tab active" data-split-mode="headcount" role="tab">ตามจำนวนคน</button>
-            <button type="button" class="split-mode-tab" data-split-mode="exact" role="tab">ระบุยอดบาท</button>
-            <button type="button" class="split-mode-tab" data-split-mode="shares" role="tab">ระบุหุ้น/สัดส่วน</button>
+          <div class="split-mode-tabs" id="expenseSplitModeTabs" role="tablist" aria-label="รูปแบบการหาร" data-en-aria="Split mode">
+            <button type="button" class="split-mode-tab active" data-split-mode="headcount" role="tab" data-en="By headcount">ตามจำนวนคน</button>
+            <button type="button" class="split-mode-tab" data-split-mode="exact" role="tab" data-en="Exact amounts">ระบุยอดบาท</button>
+            <button type="button" class="split-mode-tab" data-split-mode="shares" role="tab" data-en="By shares">ระบุหุ้น/สัดส่วน</button>
           </div>
 
           <div id="expenseParticipantChips" class="chips-flow"></div>
 
           <div id="expenseCustomSplitBox" class="custom-split-box hidden">
             <div class="custom-split-header">
-              <span id="customSplitHelpText" class="custom-split-help">กรอกยอดเงินของแต่ละคนให้ครบยอดรวมบิล</span>
-              <button type="button" id="btnSplitEvenly" class="btn-text-sm">แบ่งเท่าๆ กัน</button>
+              <span id="customSplitHelpText" class="custom-split-help" data-en="Enter each person's exact amount to match the bill total">กรอกยอดเงินของแต่ละคนให้ครบยอดรวมบิล</span>
+              <button type="button" id="btnSplitEvenly" class="btn-text-sm" data-en="Split evenly">แบ่งเท่าๆ กัน</button>
             </div>
             <div id="customSplitInputsList" class="custom-split-list"></div>
             <div id="customSplitSummary" class="custom-split-summary"></div>
@@ -797,12 +829,12 @@
           <input type="file" id="expenseReceiptInput" accept="image/*" class="hidden" />
           <button type="button" id="btnAttachReceipt" class="btn btn-outlined btn-flex">
             <span class="material-symbols-rounded">attach_file</span>
-            <span id="btnAttachReceiptText">แนบสลิป / ใบเสร็จ</span>
+            <span id="btnAttachReceiptText" data-en="Attach slip / receipt">แนบสลิป / ใบเสร็จ</span>
           </button>
 
           <div id="expenseReceiptThumbWrap" class="receipt-thumb-box hidden">
             <img id="expenseReceiptThumbImg" alt="สลิปที่แนบ" />
-            <button type="button" id="btnRemoveReceipt" class="receipt-remove-btn" aria-label="ลบรูปสลิป">
+            <button type="button" id="btnRemoveReceipt" class="receipt-remove-btn" aria-label="ลบรูปสลิป" data-en-aria="Remove receipt">
               <span class="material-symbols-rounded">close</span>
             </button>
           </div>
@@ -810,7 +842,7 @@
 
         <!-- Submit / Edit Actions -->
         <div id="expenseAddActions">
-          <button type="button" id="btnSubmitNewExpense" class="btn btn-primary btn-block btn-lg" disabled>
+          <button type="button" id="btnSubmitNewExpense" class="btn btn-primary btn-block btn-lg" disabled data-en="Save expense">
             บันทึกรายการ
           </button>
         </div>
@@ -818,9 +850,9 @@
         <div id="expenseEditActions" class="sheet-actions-row hidden">
           <button type="button" id="btnDeleteEditingExpense" class="btn btn-danger-outline btn-lg" style="flex:0.75">
             <span class="material-symbols-rounded">delete</span>
-            <span>ลบ</span>
+            <span data-en="Delete">ลบ</span>
           </button>
-          <button type="button" id="btnUpdateEditingExpense" class="btn btn-primary btn-lg" style="flex:1.4">
+          <button type="button" id="btnUpdateEditingExpense" class="btn btn-primary btn-lg" style="flex:1.4" data-en="Save changes">
             บันทึกการแก้ไข
           </button>
         </div>
@@ -834,29 +866,29 @@
       <div class="sheet-handle"></div>
       <div class="sheet-body">
         <div class="sheet-header">
-          <h3 id="imgPreviewTitle" class="sheet-title">สรุปค่าใช้จ่ายแบบรูปภาพ</h3>
-          <p class="sheet-subtitle">พร้อมส่งเข้า LINE หรือบันทึกลงเครื่อง</p>
+          <h3 id="imgPreviewTitle" class="sheet-title" data-en="Summary Image">สรุปค่าใช้จ่ายแบบรูปภาพ</h3>
+          <p class="sheet-subtitle" data-en="Ready to send to LINE or save to your device">พร้อมส่งเข้า LINE หรือบันทึกลงเครื่อง</p>
         </div>
 
         <div class="summary-img-options">
           <label class="option-chip">
             <input type="checkbox" id="optImgShowAllExpenses" />
-            <span>แสดงครบทุกรายการ</span>
+            <span data-en="Show all expenses">แสดงครบทุกรายการ</span>
           </label>
           <label class="option-chip">
             <input type="checkbox" id="optImgShowRecorder" checked />
-            <span>แสดงชื่อผู้บันทึก</span>
+            <span data-en="Show recorder name">แสดงชื่อผู้บันทึก</span>
           </label>
           <label class="option-chip">
             <input type="checkbox" id="optImgShowCategoryStats" checked />
-            <span>แสดงสรุปหมวดหมู่</span>
+            <span data-en="Show category breakdown">แสดงสรุปหมวดหมู่</span>
           </label>
         </div>
 
         <div class="image-preview-container" id="imagePreviewContainer">
           <div id="imagePreviewLoading" class="preview-loading">
             <div class="spinner"></div>
-            <span>กำลังสร้างรูปสรุป...</span>
+            <span data-en="Generating summary image...">กำลังสร้างรูปสรุป...</span>
           </div>
           <img id="summaryPreviewImg" class="summary-preview-img hidden" alt="พรีวิวรูปสรุปค่าใช้จ่าย" />
         </div>
@@ -864,11 +896,11 @@
         <div class="sheet-actions-row">
           <button type="button" id="btnDownloadSummaryImg" class="btn btn-outlined btn-flex btn-lg">
             <span class="material-symbols-rounded">download</span>
-            <span>บันทึกรูป</span>
+            <span data-en="Save image">บันทึกรูป</span>
           </button>
           <button type="button" id="btnShareSummaryImgNow" class="btn btn-primary btn-flex btn-lg" style="flex:1.3">
             <span class="material-symbols-rounded">share</span>
-            <span>แชร์รูปภาพ</span>
+            <span data-en="Share image">แชร์รูปภาพ</span>
           </button>
         </div>
       </div>
@@ -881,15 +913,15 @@
       <div class="sheet-handle"></div>
       <div class="sheet-body">
         <div class="sheet-header">
-          <h3 id="friendBookTitle" class="sheet-title">สมุดเพื่อน (0)</h3>
-          <p class="sheet-subtitle">บันทึกรายชื่อ รูปโปรไฟล์ พร้อมเพย์ และจัดกลุ่มเพื่อดึงเข้าทริปไวๆ</p>
+          <h3 id="friendBookTitle" class="sheet-title" data-en="Friend Book (0)">สมุดเพื่อน (0)</h3>
+          <p class="sheet-subtitle" data-en="Save names, photos, PromptPay IDs, and groups for quick trip setup">บันทึกรายชื่อ รูปโปรไฟล์ พร้อมเพย์ และจัดกลุ่มเพื่อดึงเข้าทริปไวๆ</p>
         </div>
 
         <label class="app-textfield">
           <span class="material-symbols-rounded field-icon">search</span>
           <div class="field-inner">
-            <span class="field-label">ค้นหา</span>
-            <input type="text" id="friendBookSearch" placeholder="ชื่อ หรือ เบอร์พร้อมเพย์..." autocomplete="off" />
+            <span class="field-label" data-en="Search">ค้นหา</span>
+            <input type="text" id="friendBookSearch" placeholder="ชื่อ หรือ เบอร์พร้อมเพย์..." data-en-placeholder="Name or PromptPay..." autocomplete="off" />
           </div>
         </label>
 
@@ -897,23 +929,23 @@
 
         <div id="friendBookActiveGroupBanner" class="friend-group-banner hidden">
           <div class="friend-group-banner-top">
-            <div id="friendBookActiveGroupTitle" class="friend-group-banner-title">กลุ่ม</div>
-            <button type="button" id="btnRenameFriendGroup" class="icon-btn-sm icon-btn-edit" title="เปลี่ยนชื่อกลุ่ม">
+            <div id="friendBookActiveGroupTitle" class="friend-group-banner-title" data-en="Group">กลุ่ม</div>
+            <button type="button" id="btnRenameFriendGroup" class="icon-btn-sm icon-btn-edit" title="เปลี่ยนชื่อกลุ่ม" data-en-title="Rename group">
               <span class="material-symbols-rounded">edit</span>
             </button>
-            <button type="button" id="btnDeleteFriendGroup" class="icon-btn-sm icon-btn-delete" title="ลบกลุ่ม">
+            <button type="button" id="btnDeleteFriendGroup" class="icon-btn-sm icon-btn-delete" title="ลบกลุ่ม" data-en-title="Delete group">
               <span class="material-symbols-rounded">delete</span>
             </button>
           </div>
           <button type="button" id="btnPullActiveGroup" class="btn btn-primary btn-block">
             <span class="material-symbols-rounded">group_add</span>
-            <span id="btnPullActiveGroupText">ดึงทั้งกลุ่มเข้าทริป</span>
+            <span id="btnPullActiveGroupText" data-en="Add whole group to trip">ดึงทั้งกลุ่มเข้าทริป</span>
           </button>
         </div>
 
         <div id="friendBookAddRow" class="friend-book-add-row">
           <input type="file" id="friendBookAvatarInput" accept="image/*" class="hidden" />
-          <button type="button" id="btnPickFriendBookAvatar" class="avatar-picker-btn avatar-picker-sm" title="เลือกรูปโปรไฟล์">
+          <button type="button" id="btnPickFriendBookAvatar" class="avatar-picker-btn avatar-picker-sm" title="เลือกรูปโปรไฟล์" data-en-title="Choose profile photo">
             <div id="friendBookAvatarPreview" class="avatar-circle avatar-md">?</div>
             <span class="avatar-camera-badge badge-sm">
               <span class="material-symbols-rounded">photo_camera</span>
@@ -921,25 +953,25 @@
           </button>
           <label class="app-textfield" style="flex:1">
             <div class="field-inner">
-              <span class="field-label" id="friendBookNameFieldLabel">ชื่อเพื่อน</span>
-              <input type="text" id="friendBookNewName" placeholder="ชื่อ" autocomplete="off" />
+              <span class="field-label" id="friendBookNameFieldLabel" data-en="Friend name">ชื่อเพื่อน</span>
+              <input type="text" id="friendBookNewName" placeholder="ชื่อ" data-en-placeholder="Name" autocomplete="off" />
             </div>
           </label>
           <label class="app-textfield" style="flex:1">
             <div class="field-inner">
-              <span class="field-label">พร้อมเพย์</span>
-              <input type="tel" id="friendBookNewPromptPay" placeholder="เบอร์/เลขบัตร" autocomplete="off" />
+              <span class="field-label" data-en="PromptPay">พร้อมเพย์</span>
+              <input type="tel" id="friendBookNewPromptPay" placeholder="เบอร์/เลขบัตร" data-en-placeholder="Phone / ID" autocomplete="off" />
             </div>
           </label>
-          <button type="button" id="btnAddFriendToBook" class="icon-filled-btn" disabled aria-label="เพิ่มลงสมุดเพื่อน">
+          <button type="button" id="btnAddFriendToBook" class="icon-filled-btn" disabled aria-label="เพิ่มลงสมุดเพื่อน" data-en-aria="Add to Friend Book">
             <span class="material-symbols-rounded" id="btnAddFriendToBookIcon">add</span>
           </button>
         </div>
 
         <div id="friendBookEmpty" class="empty-state">
           <div class="empty-emoji-circle">📖</div>
-          <h4 class="empty-title" id="friendBookEmptyTitle">สมุดเพื่อนยังว่าง</h4>
-          <p class="empty-message" id="friendBookEmptyMsg">เพิ่มรายชื่อด้านบนเพื่อเก็บไว้ใช้ครั้งต่อไป</p>
+          <h4 class="empty-title" id="friendBookEmptyTitle" data-en="Friend Book is empty">สมุดเพื่อนยังว่าง</h4>
+          <p class="empty-message" id="friendBookEmptyMsg" data-en="Add friends above to reuse them in future trips">เพิ่มรายชื่อด้านบนเพื่อเก็บไว้ใช้ครั้งต่อไป</p>
         </div>
 
         <div id="friendBookList" class="sheet-scroll-list hidden"></div>
@@ -953,8 +985,8 @@
       <div class="sheet-handle"></div>
       <div class="sheet-body">
         <div class="sheet-header">
-          <h3 id="cloudTripsTitle" class="sheet-title">ประวัติทริปบน Cloud</h3>
-          <p class="sheet-subtitle">แตะเพื่อโหลดทริปส่วนตัวหรือทริปที่แชร์ร่วมกับเพื่อน</p>
+          <h3 id="cloudTripsTitle" class="sheet-title" data-en="Cloud Trip History">ประวัติทริปบน Cloud</h3>
+          <p class="sheet-subtitle" data-en="Tap to load a personal trip or a trip shared with friends">แตะเพื่อโหลดทริปส่วนตัวหรือทริปที่แชร์ร่วมกับเพื่อน</p>
         </div>
 
         <div id="cloudTripsLoading" class="preview-loading hidden">
@@ -963,8 +995,8 @@
 
         <div id="cloudTripsEmpty" class="empty-state hidden">
           <div class="empty-emoji-circle">☁️</div>
-          <h4 class="empty-title">ยังไม่มีประวัติทริปบน Cloud</h4>
-          <p class="empty-message">กด "บันทึก Cloud" เพื่อเก็บข้อมูลทริปไว้ออนไลน์</p>
+          <h4 class="empty-title" data-en="No trips in Cloud yet">ยังไม่มีประวัติทริปบน Cloud</h4>
+          <p class="empty-message" data-en="Tap &quot;Save Cloud&quot; to back up your trip online">กด "บันทึก Cloud" เพื่อเก็บข้อมูลทริปไว้ออนไลน์</p>
         </div>
 
         <div id="cloudTripsList" class="sheet-scroll-list hidden"></div>
@@ -975,12 +1007,12 @@
   <!-- 7. Receipt Fullscreen Preview Dialog -->
   <div id="dialogReceiptPreview" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="alert-dialog receipt-dialog">
-      <h3 class="dialog-title">สลิป / ใบเสร็จ</h3>
+      <h3 class="dialog-title" data-en="Slip / Receipt">สลิป / ใบเสร็จ</h3>
       <div class="receipt-full-wrap">
         <img id="receiptFullImg" alt="รูปสลิป" />
       </div>
       <div class="dialog-actions">
-        <button type="button" id="btnCloseReceiptPreview" class="btn-text">ปิด</button>
+        <button type="button" id="btnCloseReceiptPreview" class="btn-text" data-en="Close">ปิด</button>
       </div>
     </div>
   </div>
@@ -988,11 +1020,11 @@
   <!-- 8. New Trip Confirm Dialog -->
   <div id="dialogNewTripConfirm" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="alert-dialog">
-      <h3 class="dialog-title">ยืนยันการเริ่มทริปใหม่?</h3>
-      <p class="dialog-text">ข้อมูลหน้าปัจจุบันจะถูกล้างเพื่อเริ่มทริปใหม่ (ไม่กระทบประวัติทริปบน Cloud และสมุดรายชื่อเพื่อนที่เซฟไว้)</p>
+      <h3 class="dialog-title" data-en="Start a new trip?">ยืนยันการเริ่มทริปใหม่?</h3>
+      <p class="dialog-text" data-en="Current trip data on this screen will be cleared (your Cloud history and Friend Book won't be affected)">ข้อมูลหน้าปัจจุบันจะถูกล้างเพื่อเริ่มทริปใหม่ (ไม่กระทบประวัติทริปบน Cloud และสมุดรายชื่อเพื่อนที่เซฟไว้)</p>
       <div class="dialog-actions">
-        <button type="button" id="btnCancelNewTrip" class="btn-text">ยกเลิก</button>
-        <button type="button" id="btnConfirmNewTrip" class="btn btn-primary">เริ่มทริปใหม่</button>
+        <button type="button" id="btnCancelNewTrip" class="btn-text" data-en="Cancel">ยกเลิก</button>
+        <button type="button" id="btnConfirmNewTrip" class="btn btn-primary" data-en="Start new trip">เริ่มทริปใหม่</button>
       </div>
     </div>
   </div>
@@ -1003,20 +1035,20 @@
       <div class="sheet-handle"></div>
       <div class="sheet-body">
         <div class="sheet-header">
-          <h3 id="shareTripSheetTitle" class="sheet-title">แชร์ทริปให้เพื่อนช่วยกรอก</h3>
-          <p id="shareTripSheetSubtitle" class="sheet-subtitle">สร้างลิงก์เชิญให้เพื่อนล็อกอินและช่วยบันทึกค่าใช้จ่ายแบบเรียลไทม์ พร้อมระบุชื่อผู้บันทึก</p>
+          <h3 id="shareTripSheetTitle" class="sheet-title" data-en="Share Trip for Collaboration">แชร์ทริปให้เพื่อนช่วยกรอก</h3>
+          <p id="shareTripSheetSubtitle" class="sheet-subtitle" data-en="Create an invite link so friends can sign in and add expenses together in real time with recorder attribution">สร้างลิงก์เชิญให้เพื่อนล็อกอินและช่วยบันทึกค่าใช้จ่ายแบบเรียลไทม์ พร้อมระบุชื่อผู้บันทึก</p>
         </div>
 
         <!-- State A: Not Signed In -->
         <div id="shareStateSignIn" class="share-state-box hidden">
           <div class="empty-state">
             <div class="empty-emoji-circle">🔐</div>
-            <h4 class="empty-title">กรุณาเข้าสู่ระบบด้วย Google ก่อน</h4>
-            <p class="empty-message">เพื่อสร้างลิงก์เชิญ จัดการสิทธิ์เพื่อน และระบุตัวตนผู้บันทึกรายการแต่ละรายการ</p>
+            <h4 class="empty-title" data-en="Please sign in with Google first">กรุณาเข้าสู่ระบบด้วย Google ก่อน</h4>
+            <p class="empty-message" data-en="Required to create invite links, manage permissions, and record who added each expense">เพื่อสร้างลิงก์เชิญ จัดการสิทธิ์เพื่อน และระบุตัวตนผู้บันทึกรายการแต่ละรายการ</p>
           </div>
           <button type="button" id="btnShareSheetSignIn" class="btn btn-primary btn-block btn-lg">
             <span class="material-symbols-rounded">login</span>
-            <span>เข้าสู่ระบบด้วย Google</span>
+            <span data-en="Sign in with Google">เข้าสู่ระบบด้วย Google</span>
           </button>
         </div>
 
@@ -1025,26 +1057,26 @@
           <div class="share-feature-list">
             <div class="share-feature-item">
               <span class="material-symbols-rounded">sync</span>
-              <span>ซิงค์สดอัตโนมัติ หลายคนกรอกพร้อมกันได้ข้อมูลไม่ทับกัน</span>
+              <span data-en="Live auto-sync — multiple people can edit at once without overwriting each other">ซิงค์สดอัตโนมัติ หลายคนกรอกพร้อมกันได้ข้อมูลไม่ทับกัน</span>
             </div>
             <div class="share-feature-item">
               <span class="material-symbols-rounded">badge</span>
-              <span>ระบุอัตโนมัติว่าค่าใช้จ่ายแต่ละรายการ <strong>ใครเป็นคนบันทึก</strong></span>
+              <span data-en-html="Automatically records <strong>who added</strong> each expense">ระบุอัตโนมัติว่าค่าใช้จ่ายแต่ละรายการ <strong>ใครเป็นคนบันทึก</strong></span>
             </div>
             <div class="share-feature-item">
               <span class="material-symbols-rounded">admin_panel_settings</span>
-              <span>เจ้าของทริปเปิด/ปิดการแก้ไข รีเซ็ตลิงก์ หรือถอนสิทธิ์เพื่อนได้ตลอดเวลา</span>
+              <span data-en="Trip owner can pause editing, reset the link, or revoke access anytime">เจ้าของทริปเปิด/ปิดการแก้ไข รีเซ็ตลิงก์ หรือถอนสิทธิ์เพื่อนได้ตลอดเวลา</span>
             </div>
           </div>
 
           <div class="share-notice-box">
             <span class="material-symbols-rounded">info</span>
-            <span>ระบบจะสร้างทริปในโหมดแชร์ (<code>sharedTrips</code>) โดยไม่กระทบประวัติทริปส่วนตัวเดิมในแอป Android</span>
+            <span data-en-html="Creates a collaborative trip in <code>sharedTrips</code> without affecting your personal trip history in the Android app">ระบบจะสร้างทริปในโหมดแชร์ (<code>sharedTrips</code>) โดยไม่กระทบประวัติทริปส่วนตัวเดิมในแอป Android</span>
           </div>
 
           <button type="button" id="btnCreateSharedTrip" class="btn btn-primary btn-block btn-lg">
             <span class="material-symbols-rounded">link</span>
-            <span id="btnCreateSharedTripText">เปิดแชร์ทริปและสร้างลิงก์เชิญ</span>
+            <span id="btnCreateSharedTripText" data-en="Enable sharing &amp; create invite link">เปิดแชร์ทริปและสร้างลิงก์เชิญ</span>
           </button>
         </div>
 
@@ -1052,38 +1084,38 @@
         <div id="shareStateActive" class="share-state-box hidden">
           <div class="share-toggle-card" id="shareToggleCard">
             <div class="share-toggle-info">
-              <div class="share-toggle-title" id="shareToggleTitle">เปิดให้เพื่อนช่วยกรอก</div>
-              <div class="share-toggle-sub" id="shareToggleSub">เพื่อนที่มีลิงก์สามารถเข้าร่วมและเพิ่มรายการได้</div>
+              <div class="share-toggle-title" id="shareToggleTitle" data-en="Allow friends to collaborate">เปิดให้เพื่อนช่วยกรอก</div>
+              <div class="share-toggle-sub" id="shareToggleSub" data-en="Friends with the link can join and add expenses">เพื่อนที่มีลิงก์สามารถเข้าร่วมและเพิ่มรายการได้</div>
             </div>
-            <label class="switch" aria-label="เปิดหรือปิดให้เพื่อนช่วยกรอก">
+            <label class="switch" aria-label="เปิดหรือปิดให้เพื่อนช่วยกรอก" data-en-aria="Toggle collaborative editing">
               <input type="checkbox" id="toggleShareEnabled" checked />
               <span class="switch-slider"></span>
             </label>
           </div>
 
           <div id="shareInviteLinkSection" class="share-invite-section">
-            <div class="selector-label">ลิงก์เชิญเพื่อนร่วมกรอก</div>
+            <div class="selector-label" data-en="Invite link">ลิงก์เชิญเพื่อนร่วมกรอก</div>
             <div class="share-link-row">
-              <input type="text" id="shareInviteLinkInput" class="share-link-input" readonly aria-label="ลิงก์เชิญเพื่อน" />
-              <button type="button" id="btnCopyShareLink" class="icon-filled-btn" title="คัดลอกลิงก์" aria-label="คัดลอกลิงก์">
+              <input type="text" id="shareInviteLinkInput" class="share-link-input" readonly aria-label="ลิงก์เชิญเพื่อน" data-en-aria="Trip invite link" />
+              <button type="button" id="btnCopyShareLink" class="icon-filled-btn" title="คัดลอกลิงก์" aria-label="คัดลอกลิงก์" data-en-title="Copy link" data-en-aria="Copy link">
                 <span class="material-symbols-rounded">content_copy</span>
               </button>
             </div>
             <div class="share-link-actions">
               <button type="button" id="btnNativeShareLink" class="btn btn-tonal btn-flex">
                 <span class="material-symbols-rounded">share</span>
-                <span>ส่งลิงก์ให้เพื่อน</span>
+                <span data-en="Send invite link">ส่งลิงก์ให้เพื่อน</span>
               </button>
               <button type="button" id="btnRegenerateShareLink" class="btn btn-outlined btn-flex">
                 <span class="material-symbols-rounded">refresh</span>
-                <span>รีเซ็ตลิงก์ใหม่</span>
+                <span data-en="Reset link">รีเซ็ตลิงก์ใหม่</span>
               </button>
             </div>
           </div>
 
           <div class="share-collaborators-section">
             <div class="selector-header-row">
-              <div class="selector-label" id="shareCollaboratorsLabel">ผู้มีสิทธิ์ในทริป (1)</div>
+              <div class="selector-label" id="shareCollaboratorsLabel" data-en="People with access (1)">ผู้มีสิทธิ์ในทริป (1)</div>
             </div>
             <div id="shareCollaboratorsList" class="sheet-scroll-list"></div>
           </div>
@@ -1092,11 +1124,11 @@
           <div class="share-footer-actions">
             <button type="button" id="btnLeaveSharedTrip" class="btn btn-danger-outline btn-block hidden">
               <span class="material-symbols-rounded">logout</span>
-              <span>ออกจากทริปที่แชร์นี้</span>
+              <span data-en="Leave this shared trip">ออกจากทริปที่แชร์นี้</span>
             </button>
             <button type="button" id="btnSaveSharedAsLocalCopy" class="btn btn-outlined btn-block">
               <span class="material-symbols-rounded">content_paste</span>
-              <span>แยกสำเนาเป็นทริปส่วนตัว (ออฟไลน์)</span>
+              <span data-en="Save a personal offline copy">แยกสำเนาเป็นทริปส่วนตัว (ออฟไลน์)</span>
             </button>
           </div>
         </div>
@@ -1107,17 +1139,17 @@
   <!-- 10. Join Shared Trip Dialog -->
   <div id="dialogJoinSharedTrip" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="joinTripTitle">
     <div class="alert-dialog">
-      <h3 id="joinTripTitle" class="dialog-title">เข้าร่วมทริปที่แชร์</h3>
-      <p id="joinTripText" class="dialog-text">คุณได้รับเชิญให้ร่วมบันทึกค่าใช้จ่ายในทริปนี้ กรุณาเข้าสู่ระบบด้วย Google เพื่อยืนยันสิทธิ์และให้ระบบระบุชื่อผู้บันทึกรายการ</p>
+      <h3 id="joinTripTitle" class="dialog-title" data-en="Join Shared Trip">เข้าร่วมทริปที่แชร์</h3>
+      <p id="joinTripText" class="dialog-text" data-en="You've been invited to collaborate on this trip's expenses. Please sign in with Google to verify access and attribute your entries.">คุณได้รับเชิญให้ร่วมบันทึกค่าใช้จ่ายในทริปนี้ กรุณาเข้าสู่ระบบด้วย Google เพื่อยืนยันสิทธิ์และให้ระบบระบุชื่อผู้บันทึกรายการ</p>
       <div id="joinTripLoading" class="preview-loading hidden" style="padding: 12px 0;">
         <div class="spinner"></div>
-        <span>กำลังตรวจสอบสิทธิ์และเข้าร่วมทริป...</span>
+        <span data-en="Verifying access and joining trip...">กำลังตรวจสอบสิทธิ์และเข้าร่วมทริป...</span>
       </div>
       <div class="dialog-actions" id="joinTripActions">
-        <button type="button" id="btnCancelJoinTrip" class="btn-text">ยกเลิก</button>
+        <button type="button" id="btnCancelJoinTrip" class="btn-text" data-en="Cancel">ยกเลิก</button>
         <button type="button" id="btnConfirmJoinTrip" class="btn btn-primary">
           <span class="material-symbols-rounded">login</span>
-          <span>เข้าสู่ระบบและเข้าร่วม</span>
+          <span data-en="Sign in &amp; join">เข้าสู่ระบบและเข้าร่วม</span>
         </button>
       </div>
     </div>
@@ -1126,11 +1158,11 @@
   <!-- 11. Delete Expense Confirm Dialog -->
   <div id="dialogDeleteExpenseConfirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deleteExpTitle">
     <div class="alert-dialog">
-      <h3 id="deleteExpTitle" class="dialog-title">ยืนยันการลบรายการ?</h3>
-      <p id="deleteExpText" class="dialog-text">ต้องการลบรายการค่าใช้จ่ายนี้หรือไม่? (หลังลบสามารถกด "เลิกทำ" ได้ทันที)</p>
+      <h3 id="deleteExpTitle" class="dialog-title" data-en="Delete this expense?">ยืนยันการลบรายการ?</h3>
+      <p id="deleteExpText" class="dialog-text" data-en="Do you want to delete this expense? (You can tap &quot;Undo&quot; right after deleting)">ต้องการลบรายการค่าใช้จ่ายนี้หรือไม่? (หลังลบสามารถกด "เลิกทำ" ได้ทันที)</p>
       <div class="dialog-actions">
-        <button type="button" id="btnCancelDeleteExp" class="btn-text">ยกเลิก</button>
-        <button type="button" id="btnConfirmDeleteExp" class="btn btn-danger-solid">ลบรายการ</button>
+        <button type="button" id="btnCancelDeleteExp" class="btn-text" data-en="Cancel">ยกเลิก</button>
+        <button type="button" id="btnConfirmDeleteExp" class="btn btn-danger-solid" data-en="Delete">ลบรายการ</button>
       </div>
     </div>
   </div>
@@ -1140,7 +1172,7 @@
     <div class="alert-dialog pp-qr-dialog">
       <div class="pp-qr-header">
         <div class="pp-qr-badge">PromptPay</div>
-        <h3 id="ppQrTitle" class="dialog-title">สแกนจ่ายพร้อมเพย์</h3>
+        <h3 id="ppQrTitle" class="dialog-title" data-en="Scan to Pay via PromptPay">สแกนจ่ายพร้อมเพย์</h3>
       </div>
       <div class="pp-qr-receiver">
         <div id="ppQrReceiverName" class="pp-qr-name">-</div>
@@ -1148,21 +1180,21 @@
         <div id="ppQrAmount" class="pp-qr-amount">฿0.00</div>
       </div>
       <div class="pp-qr-canvas-wrap">
-        <canvas id="ppQrCanvas" width="260" height="260" aria-label="QR Code พร้อมเพย์"></canvas>
+        <canvas id="ppQrCanvas" width="260" height="260" aria-label="QR Code พร้อมเพย์" data-en-aria="PromptPay QR Code"></canvas>
       </div>
-      <div class="pp-qr-hint" id="ppQrHint">เปิดแอปธนาคารแล้วสแกน QR นี้ ยอดเงินจะถูกกรอกให้อัตโนมัติ</div>
+      <div class="pp-qr-hint" id="ppQrHint" data-en="Open your banking app and scan this QR — the amount will be filled automatically">เปิดแอปธนาคารแล้วสแกน QR นี้ ยอดเงินจะถูกกรอกให้อัตโนมัติ</div>
       <div class="sheet-actions-row">
         <button type="button" id="btnCopyFromQr" class="btn btn-outlined btn-flex">
           <span class="material-symbols-rounded">content_copy</span>
-          <span>คัดลอกเบอร์</span>
+          <span data-en="Copy ID">คัดลอกเบอร์</span>
         </button>
         <button type="button" id="btnDownloadQrPng" class="btn btn-primary btn-flex">
           <span class="material-symbols-rounded">download</span>
-          <span>บันทึกรูป QR</span>
+          <span data-en="Save QR">บันทึกรูป QR</span>
         </button>
       </div>
       <div class="dialog-actions">
-        <button type="button" id="btnClosePpQr" class="btn-text">ปิด</button>
+        <button type="button" id="btnClosePpQr" class="btn-text" data-en="Close">ปิด</button>
       </div>
     </div>
   </div>
@@ -1170,18 +1202,18 @@
   <!-- 13. Join By Invite Link Dialog -->
   <div id="dialogJoinByLink" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="joinByLinkTitle">
     <div class="alert-dialog">
-      <h3 id="joinByLinkTitle" class="dialog-title">เข้าร่วมทริปด้วยลิงก์เชิญ</h3>
-      <p class="dialog-text">วางลิงก์ที่เพื่อนส่งมา (เช่น ?sharedTrip=...&amp;invite=...) เพื่อเข้าร่วมช่วยกรอกค่าใช้จ่าย</p>
+      <h3 id="joinByLinkTitle" class="dialog-title" data-en="Join Trip via Invite Link">เข้าร่วมทริปด้วยลิงก์เชิญ</h3>
+      <p class="dialog-text" data-en="Paste the invite link from your friend (e.g. ?sharedTrip=...&amp;invite=...) to join and collaborate">วางลิงก์ที่เพื่อนส่งมา (เช่น ?sharedTrip=...&amp;invite=...) เพื่อเข้าร่วมช่วยกรอกค่าใช้จ่าย</p>
       <label class="app-textfield">
         <span class="material-symbols-rounded field-icon">link</span>
         <div class="field-inner">
-          <span class="field-label">ลิงก์เชิญทริป</span>
+          <span class="field-label" data-en="Trip invite link">ลิงก์เชิญทริป</span>
           <input type="url" id="inputJoinInviteLink" placeholder="https://.../?sharedTrip=...&amp;invite=..." autocomplete="off" />
         </div>
       </label>
       <div class="dialog-actions">
-        <button type="button" id="btnCancelJoinByLink" class="btn-text">ยกเลิก</button>
-        <button type="button" id="btnSubmitJoinByLink" class="btn btn-primary" disabled>เข้าร่วม</button>
+        <button type="button" id="btnCancelJoinByLink" class="btn-text" data-en="Cancel">ยกเลิก</button>
+        <button type="button" id="btnSubmitJoinByLink" class="btn btn-primary" disabled data-en="Join">เข้าร่วม</button>
       </div>
     </div>
   </div>
@@ -1192,38 +1224,38 @@
       <div class="sheet-handle"></div>
       <div class="sheet-body">
         <div class="sheet-header">
-          <h3 id="pullFriendsTitle" class="sheet-title">ดึงรายชื่อเพื่อนจากสมุด</h3>
-          <p class="sheet-subtitle">เลือกดึงทั้งหมด ดึงจากกลุ่ม หรือติ๊กเลือกทีละคนได้เลย</p>
+          <h3 id="pullFriendsTitle" class="sheet-title" data-en="Add Friends from Book">ดึงรายชื่อเพื่อนจากสมุด</h3>
+          <p class="sheet-subtitle" data-en="Add everyone, pick a group, or select friends individually">เลือกดึงทั้งหมด ดึงจากกลุ่ม หรือติ๊กเลือกทีละคนได้เลย</p>
         </div>
 
         <button type="button" id="btnPullSheetAddAll" class="btn btn-tonal btn-block btn-lg">
           <span class="material-symbols-rounded">group_add</span>
-          <span id="btnPullSheetAddAllText">ดึงทั้งหมด</span>
+          <span id="btnPullSheetAddAllText" data-en="Add all">ดึงทั้งหมด</span>
         </button>
 
         <div id="pullSheetGroupsSection" class="hidden">
-          <div class="pull-section-label">ดึงจากกลุ่ม</div>
+          <div class="pull-section-label" data-en="From a group">ดึงจากกลุ่ม</div>
           <div id="pullSheetGroupsList" class="chips-flow"></div>
         </div>
 
         <div class="sheet-divider"></div>
 
         <div class="pull-section-header">
-          <span class="pull-section-label">เลือกรายคน</span>
-          <button type="button" id="btnPullSheetClearSelected" class="btn-text hidden">ล้างที่เลือก</button>
+          <span class="pull-section-label" data-en="Select individually">เลือกรายคน</span>
+          <button type="button" id="btnPullSheetClearSelected" class="btn-text hidden" data-en="Clear selection">ล้างที่เลือก</button>
         </div>
 
         <label id="pullSheetSearchWrap" class="app-textfield hidden">
           <span class="material-symbols-rounded field-icon">search</span>
           <div class="field-inner">
-            <span class="field-label">ค้นหาเพื่อน</span>
-            <input type="text" id="pullSheetSearch" placeholder="ชื่อ หรือ เบอร์พร้อมเพย์..." autocomplete="off" />
+            <span class="field-label" data-en="Search friends">ค้นหาเพื่อน</span>
+            <input type="text" id="pullSheetSearch" placeholder="ชื่อ หรือ เบอร์พร้อมเพย์..." data-en-placeholder="Name or PromptPay..." autocomplete="off" />
           </div>
         </label>
 
         <div id="pullSheetFriendsList" class="sheet-scroll-list pull-friends-list"></div>
 
-        <button type="button" id="btnPullSheetConfirmSelected" class="btn btn-primary btn-block btn-lg" disabled>
+        <button type="button" id="btnPullSheetConfirmSelected" class="btn btn-primary btn-block btn-lg" disabled data-en="Select friends above to add">
           เลือกเพื่อนด้านบนเพื่อเพิ่ม
         </button>
       </div>
@@ -1236,12 +1268,13 @@
   <!-- SNACKBAR / TOAST -->
   <div id="snackbar" class="snackbar" role="status" aria-live="polite">
     <span id="snackbarText"></span>
-    <button type="button" id="snackbarUndoBtn" class="snackbar-action hidden">เลิกทำ</button>
+    <button type="button" id="snackbarUndoBtn" class="snackbar-action hidden" data-en="Undo">เลิกทำ</button>
   </div>
 
   <!-- SCRIPTS -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-  <script src="./summary-exporter.js?v=20261222_4"></script>
-  <script src="./app.js?v=20261223_13"></script>
+  <script src="./i18n.js?v=20261223_1"></script>
+  <script src="./summary-exporter.js?v=20261223_5"></script>
+  <script src="./app.js?v=20261223_14"></script>
 </body>
 </html>
