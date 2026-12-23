@@ -1451,24 +1451,117 @@
     });
   }
 
-  function compressImageFileToDataUrl(file, maxWidth = 900, quality = 0.68) {
+  const FIRESTORE_SAFE_DOC_BYTES = 900 * 1024; // ~900 KiB safety margin under Firestore's 1 MiB limit
+  const MAX_INLINE_IMAGE_BYTES = 85 * 1024; // ~85 KB target data URL for inline receipt/slip fallback on free tier
+  let storageUnavailableForSession = false;
+
+  function estimateUtf8Bytes(value) {
+    try {
+      const json = typeof value === "string" ? value : JSON.stringify(value);
+      if (typeof TextEncoder !== "undefined") {
+        return new TextEncoder().encode(json).length;
+      }
+      return json.length * 2;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function isFatalStorageError(err) {
+    const code = err && err.code ? String(err.code) : "";
+    const msg = err && err.message ? String(err.message).toLowerCase() : "";
+    return (
+      code === "storage/bucket-not-found" ||
+      code === "storage/project-not-found" ||
+      code === "storage/quota-exceeded" ||
+      msg.includes("402") ||
+      msg.includes("billing") ||
+      msg.includes("blaze")
+    );
+  }
+
+  async function tryUploadImageToStorage(storagePath, dataUrl) {
+    if (!storage || storageUnavailableForSession || !dataUrl) return null;
+    try {
+      const fileRef = storage.ref().child(storagePath);
+      const uploadTask = fileRef
+        .putString(dataUrl, "data_url")
+        .then(() => fileRef.getDownloadURL());
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("Storage timeout")), 3500)
+      );
+      return await Promise.race([uploadTask, timeoutPromise]);
+    } catch (err) {
+      if (isFatalStorageError(err)) {
+        storageUnavailableForSession = true;
+      }
+      return null;
+    }
+  }
+
+  function estimatePersonalTripBytes(members, expenses, settlementStatus) {
+    return estimateUtf8Bytes({
+      tripName: state.tripName || "",
+      friendsData: serializeMembers(members || []),
+      expensesData: (expenses || []).map((e) => ({
+        id: e.id,
+        title: e.title,
+        amount: Number(e.amount || 0),
+        payerId: e.payerId,
+        participantIds: e.participantIds || [],
+        splitMode: e.splitMode || "headcount",
+        splitValues: e.splitValues || {},
+        category: e.category || "",
+        receiptUrl: normalizeReceiptDataUrl(e.receiptImageBase64)
+      })),
+      settlementStatus: settlementStatus || {}
+    });
+  }
+
+  function estimateSharedTripMetaBytes(members, settlementStatus) {
+    return estimateUtf8Bytes({
+      tripName: state.tripName || "",
+      friendsData: serializeMembers(members || []),
+      settlementStatus: settlementStatus || {}
+    });
+  }
+
+  function compressImageFileToDataUrl(
+    file,
+    maxWidth = 720,
+    quality = 0.62,
+    maxDataUrlBytes = MAX_INLINE_IMAGE_BYTES
+  ) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
-          let w = img.width;
-          let h = img.height;
-          if (w > maxWidth) {
-            h = Math.round((h * maxWidth) / w);
-            w = maxWidth;
-          }
+          const steps = [
+            { width: maxWidth, q: quality },
+            { width: Math.min(maxWidth, 640), q: 0.54 },
+            { width: Math.min(maxWidth, 560), q: 0.46 },
+            { width: Math.min(maxWidth, 480), q: 0.4 }
+          ];
           const canvas = document.createElement("canvas");
-          canvas.width = w;
-          canvas.height = h;
           const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL("image/jpeg", quality));
+          let result = "";
+          for (const step of steps) {
+            let w = img.width;
+            let h = img.height;
+            if (w > step.width) {
+              h = Math.round((h * step.width) / w);
+              w = step.width;
+            }
+            canvas.width = Math.max(1, w);
+            canvas.height = Math.max(1, h);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            result = canvas.toDataURL("image/jpeg", step.q);
+            if (!maxDataUrlBytes || result.length <= maxDataUrlBytes) {
+              break;
+            }
+          }
+          resolve(result);
         };
         img.onerror = reject;
         img.src = ev.target.result;
@@ -1723,6 +1816,15 @@
           updatedAtMs: e.updatedAtMs || 0
         }))
       };
+
+      const approxBytes = estimateUtf8Bytes(payload);
+      if (approxBytes > FIRESTORE_SAFE_DOC_BYTES) {
+        if (dom.qaSaveLabel) dom.qaSaveLabel.textContent = "ขนาดเกิน 1 MB";
+        showMessage(
+          "ข้อมูลทริปนี้มีรูปแนบรวมกันใกล้เต็ม 1 MB (ขีดจำกัด Firestore ฟรี) กรุณาลบรูปสลิปเก่าบางรูปออก หรือเปิดโหมดแชร์ทริปเพื่อแยกเก็บรูป"
+        );
+        return;
+      }
 
       const userTripsRef = db
         .collection("users")
@@ -2065,6 +2167,11 @@
       updatedAtMs: expense.updatedAtMs || Date.now(),
       updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
     };
+
+    if (estimateUtf8Bytes(payload) > FIRESTORE_SAFE_DOC_BYTES) {
+      showMessage("รูปสลิปของรายการนี้มีขนาดใหญ่เกินขีดจำกัด Firestore (1 MB) กรุณาเลือกรูปใหม่หรือบันทึกโดยไม่แนบสลิป");
+      throw new Error("Expense document exceeds safe Firestore size limit");
+    }
 
     if (isNew) {
       payload.createdAt = window.firebase.firestore.FieldValue.serverTimestamp();
@@ -4639,18 +4746,49 @@
         const storagePath = isSharedTripActive()
           ? `receipts/sharedTrips/${state.sharedTripId}/${fileName}`
           : `receipts/${state.currentUser.uid}/${fileName}`;
-        const fileRef = storage.ref().child(storagePath);
-        const uploadTask = fileRef
-          .putString(state.expenseFormReceiptDataUrl, "data_url")
-          .then(() => fileRef.getDownloadURL());
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Storage timeout")), 3500)
+        const uploadedUrl = await tryUploadImageToStorage(
+          storagePath,
+          state.expenseFormReceiptDataUrl
         );
-        finalReceiptUrl = await Promise.race([uploadTask, timeoutPromise]);
-      } catch (_) {
-        finalReceiptUrl = state.expenseFormReceiptDataUrl;
+        finalReceiptUrl = uploadedUrl || state.expenseFormReceiptDataUrl;
       } finally {
         state.isUploadingReceipt = false;
+      }
+    }
+
+    let receiptSkippedForSize = false;
+    if (
+      !isSharedTripActive() &&
+      state.currentUser &&
+      finalReceiptUrl &&
+      finalReceiptUrl.startsWith("data:")
+    ) {
+      const simulatedExpenses = isEdit && existingItem
+        ? state.expenses.map((item) =>
+            item.id === state.editingExpenseId
+              ? { ...item, title, amount, receiptImageBase64: finalReceiptUrl }
+              : item
+          )
+        : [
+            ...state.expenses,
+            {
+              id: "tmp",
+              title,
+              amount,
+              payerId: state.expenseFormPayerId,
+              participantIds,
+              receiptImageBase64: finalReceiptUrl
+            }
+          ];
+      if (
+        estimatePersonalTripBytes(
+          state.members,
+          simulatedExpenses,
+          state.settlementStatus
+        ) > FIRESTORE_SAFE_DOC_BYTES
+      ) {
+        finalReceiptUrl = isEdit && existingItem ? existingItem.receiptImageBase64 || null : null;
+        receiptSkippedForSize = true;
       }
     }
 
@@ -4691,7 +4829,11 @@
       state.expenses = state.expenses.map((item) =>
         item.id === state.editingExpenseId ? savedExpense : item
       );
-      showMessage(`แก้ไขรายการ "${title}" เรียบร้อยแล้ว!`);
+      showMessage(
+        receiptSkippedForSize
+          ? `แก้ไข "${title}" แล้ว แต่ไม่ได้เพิ่มรูปสลิปเพราะทริปนี้ใกล้เต็ม 1 MB (ขีดจำกัด Firestore ฟรี)`
+          : `แก้ไขรายการ "${title}" เรียบร้อยแล้ว!`
+      );
     } else {
       savedExpense = {
         id: generateId("exp_"),
@@ -4715,7 +4857,11 @@
         updatedAtMs: nowMs
       };
       state.expenses = [...state.expenses, savedExpense];
-      showMessage(`เพิ่มรายการ "${title}" เรียบร้อย!`);
+      showMessage(
+        receiptSkippedForSize
+          ? `เพิ่ม "${title}" แล้ว แต่ไม่ได้แนบรูปสลิปเพราะทริปนี้ใกล้เต็ม 1 MB (ขีดจำกัด Firestore ฟรี)`
+          : `เพิ่มรายการ "${title}" เรียบร้อย!`
+      );
     }
 
     dom.sheetExpenseEditor.classList.add("hidden");
@@ -6221,22 +6367,18 @@
         try {
           let slipUrl = await compressImageFileToDataUrl(file);
           if (state.currentUser && storage) {
-            try {
-              const fileName = `slip_${sKey}_${Date.now()}.jpg`;
-              const storagePath = isSharedTripActive()
-                ? `receipts/sharedTrips/${state.sharedTripId}/${fileName}`
-                : `receipts/${state.currentUser.uid}/${fileName}`;
-              const ref = storage.ref().child(storagePath);
-              const uploadTask = ref.putString(slipUrl, "data_url").then(() => ref.getDownloadURL());
-              const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3500));
-              slipUrl = await Promise.race([uploadTask, timeout]);
-            } catch (_) {
-              // fallback to compressed data url
+            const fileName = `slip_${sKey}_${Date.now()}.jpg`;
+            const storagePath = isSharedTripActive()
+              ? `receipts/sharedTrips/${state.sharedTripId}/${fileName}`
+              : `receipts/${state.currentUser.uid}/${fileName}`;
+            const uploadedUrl = await tryUploadImageToStorage(storagePath, slipUrl);
+            if (uploadedUrl) {
+              slipUrl = uploadedUrl;
             }
           }
           const prev = state.settlementStatus[sKey] || {};
           const me = getCurrentUserMeta();
-          const updatedStatus = {
+          let updatedStatus = {
             ...state.settlementStatus,
             [sKey]: {
               ...prev,
@@ -6246,6 +6388,25 @@
               updatedByName: me.name || ""
             }
           };
+          let slipSkippedForSize = false;
+          if (state.currentUser && slipUrl && slipUrl.startsWith("data:")) {
+            const approxBytes = isSharedTripActive()
+              ? estimateSharedTripMetaBytes(state.members, updatedStatus)
+              : estimatePersonalTripBytes(state.members, state.expenses, updatedStatus);
+            if (approxBytes > FIRESTORE_SAFE_DOC_BYTES) {
+              slipSkippedForSize = true;
+              updatedStatus = {
+                ...state.settlementStatus,
+                [sKey]: {
+                  ...prev,
+                  paid: true,
+                  paidAtMs: Date.now(),
+                  slipUrl: prev.slipUrl || null,
+                  updatedByName: me.name || ""
+                }
+              };
+            }
+          }
           state.settlementStatus = updatedStatus;
           saveActiveDraft();
           renderSettlementsSection();
@@ -6256,7 +6417,13 @@
           } else {
             scheduleCloudAutoSync();
           }
-          showMessage("✅ แนบสลิปและทำเครื่องหมายโอนแล้วเรียบร้อย!");
+          if (slipSkippedForSize) {
+            showMessage(
+              "ทำเครื่องหมายโอนแล้วให้แล้ว แต่ไม่ได้บันทึกรูปสลิปเพิ่มเพราะทริปนี้ใกล้เต็ม 1 MB (ขีดจำกัด Firestore ฟรี)"
+            );
+          } else {
+            showMessage("✅ แนบสลิปและทำเครื่องหมายโอนแล้วเรียบร้อย!");
+          }
         } catch (_) {
           showMessage("ไม่สามารถอ่านไฟล์รูปภาพนี้ได้");
         }
