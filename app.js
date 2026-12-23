@@ -82,6 +82,39 @@
                 if (!dom.sheetCloudTrips.classList.contains("hidden")) {
                   renderCloudTripsList();
                 }
+
+                // Real-time sync for the currently open personal Cloud trip
+                if (
+                  !isSharedTripActive() &&
+                  state.tripId &&
+                  !cloudAutoSyncTimer &&
+                  !snapshot.metadata?.hasPendingWrites
+                ) {
+                  const activeRemote = loaded.find((t) => t.id === state.tripId);
+                  if (activeRemote) {
+                    const localSig = JSON.stringify({
+                      tripName: state.tripName,
+                      members: state.members,
+                      expenses: state.expenses,
+                      settlementStatus: state.settlementStatus || {}
+                    });
+                    const remoteSig = JSON.stringify({
+                      tripName: activeRemote.tripName,
+                      members: activeRemote.members,
+                      expenses: activeRemote.expenses,
+                      settlementStatus: activeRemote.settlementStatus || {}
+                    });
+                    if (localSig !== remoteSig) {
+                      if (document.activeElement !== dom.tripNameInput) {
+                        state.tripName = activeRemote.tripName;
+                      }
+                      state.members = activeRemote.members;
+                      state.expenses = activeRemote.expenses;
+                      state.settlementStatus = activeRemote.settlementStatus || {};
+                      recalculateState({ skipAutoSync: true });
+                    }
+                  }
+                }
               },
               (err) => {
                 console.warn("History listener warning:", err);
