@@ -25,10 +25,176 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261222_4" />
+  <link rel="stylesheet" href="./styles.css?v=20261223_1" />
 </head>
 <body>
   <div class="app-shell">
+    <!-- HOME SCREEN VIEW -->
+    <section id="homeView" class="home-view" aria-label="หน้าแรก">
+      <header class="home-hero">
+        <div class="hero-bg home-hero-bg" aria-hidden="true">
+          <div class="hero-glow"></div>
+          <div class="hero-circle hero-circle-1"></div>
+        </div>
+        <div class="home-hero-content">
+          <div class="hero-topbar">
+            <div class="brand-badge" aria-hidden="true">🏕️</div>
+            <h1 class="brand-title home-brand-title">หารค่าทริป</h1>
+
+            <button type="button" id="btnHomeToggleTheme" class="hero-icon-btn" title="สลับโหมดสี" aria-label="สลับโหมดสี">
+              <span class="material-symbols-rounded" id="homeThemeIcon">dark_mode</span>
+            </button>
+
+            <div class="profile-container" id="homeProfileContainer">
+              <button type="button" id="btnHomeSignIn" class="home-guest-pill">
+                <span class="material-symbols-rounded">person_outline</span>
+                <span>Guest · เข้าสู่ระบบ</span>
+              </button>
+
+              <div id="homeUserProfileWrap" class="user-profile-wrap hidden">
+                <button type="button" id="btnHomeProfileAvatar" class="home-cloud-pill" aria-label="โปรไฟล์ผู้ใช้ Cloud">
+                  <img id="homeUserAvatarImg" class="home-cloud-avatar hidden" alt="โปรไฟล์" referrerpolicy="no-referrer" />
+                  <div id="homeUserAvatarFallback" class="avatar-circle home-cloud-avatar-fallback"></div>
+                  <div class="home-cloud-meta">
+                    <span class="home-cloud-title">Cloud</span>
+                    <span class="home-cloud-sub">
+                      <span class="material-symbols-rounded">cloud_done</span>
+                      <span>ซิงค์แล้ว</span>
+                    </span>
+                  </div>
+                </button>
+                <div id="homeProfileDropdown" class="profile-dropdown hidden">
+                  <div class="profile-dropdown-info">
+                    <div id="homeUserDisplayName" class="profile-name">ผู้ใช้</div>
+                    <div id="homeUserEmail" class="profile-email"></div>
+                  </div>
+                  <div class="dropdown-divider"></div>
+                  <button type="button" id="btnHomeSignOut" class="dropdown-item">
+                    <span class="material-symbols-rounded">logout</span>
+                    <span>ออกจากระบบ</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="home-greeting">
+            <h2 id="homeGreetingTitle" class="home-greeting-title">พร้อมหารค่าทริปแล้วหรือยัง? 👋</h2>
+            <p id="homeGreetingSub" class="home-greeting-sub">ใช้งานแบบ Guest ได้ทันที (เก็บในเครื่อง) หรือเข้าสู่ระบบเพื่อซิงค์ Cloud</p>
+          </div>
+        </div>
+      </header>
+
+      <main class="home-content">
+        <!-- 1. Latest Trip Highlight Card -->
+        <section id="homeLatestCard" class="app-card home-latest-card hidden" aria-label="ทริปล่าสุด">
+          <div class="home-latest-top">
+            <div class="home-latest-label-wrap">
+              <span id="homeLatestDot" class="home-latest-dot"></span>
+              <span id="homeLatestSectionLabel" class="home-latest-section-label">ทริปล่าสุดของคุณ</span>
+            </div>
+            <span id="homeLatestBadge" class="home-status-pill">Cloud</span>
+          </div>
+
+          <div class="home-latest-info">
+            <h3 id="homeLatestTitle" class="home-latest-title">-</h3>
+            <p id="homeLatestMeta" class="home-latest-meta">-</p>
+          </div>
+
+          <div class="home-divider"></div>
+
+          <div class="home-latest-footer">
+            <div>
+              <div class="home-latest-total-label">ยอดรวมปัจจุบัน</div>
+              <div id="homeLatestTotal" class="home-latest-total">฿0</div>
+            </div>
+            <button type="button" id="btnHomeContinueLatest" class="btn btn-primary">
+              <span>ใช้ทริปนี้ต่อ</span>
+              <span class="material-symbols-rounded">arrow_forward</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 2. Main Actions Row (when latest trip exists) -->
+        <div id="homeActionsRow" class="home-actions-row hidden">
+          <button type="button" id="btnHomeNewTrip" class="home-action-tile is-primary">
+            <div class="home-action-icon">
+              <span class="material-symbols-rounded">add</span>
+            </div>
+            <div class="home-action-text">
+              <div class="home-action-title">สร้างทริปใหม่</div>
+              <div class="home-action-sub">เริ่มหารบิลเปล่าๆ</div>
+            </div>
+          </button>
+
+          <button type="button" id="btnHomeHistory" class="home-action-tile">
+            <div class="home-action-icon is-amber">
+              <span class="material-symbols-rounded">history</span>
+            </div>
+            <div class="home-action-text">
+              <div class="home-action-title">ประวัติทริป</div>
+              <div id="homeHistorySub" class="home-action-sub">เข้าสู่ระบบเพื่อดู</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- First-Time / Empty State Card (when no latest trip exists) -->
+        <section id="homeEmptyStartCard" class="app-card home-empty-card hidden">
+          <div class="empty-state">
+            <div class="empty-emoji-circle">🗺️</div>
+            <h3 class="empty-title">ยังไม่มีทริปล่าสุด</h3>
+            <p class="empty-message">สร้างทริปแรกเพื่อเริ่มจดบิลและหารค่าใช้จ่ายกับเพื่อนได้ทันที</p>
+          </div>
+          <button type="button" id="btnHomeEmptyNewTrip" class="btn btn-primary btn-block btn-lg">
+            <span class="material-symbols-rounded">add</span>
+            <span>สร้างทริปใหม่</span>
+          </button>
+          <button type="button" id="btnHomeEmptySecondary" class="btn btn-outlined btn-block">
+            <span class="material-symbols-rounded" id="homeEmptySecondaryIcon">login</span>
+            <span id="homeEmptySecondaryText">เข้าสู่ระบบเพื่อดึงประวัติจาก Cloud</span>
+          </button>
+        </section>
+
+        <!-- 3. Shortcut Row -->
+        <div class="home-shortcuts-row">
+          <button type="button" id="btnHomeFriendBook" class="home-mini-shortcut">
+            <span class="material-symbols-rounded is-teal">contacts</span>
+            <span id="homeFriendBookLabel">สมุดเพื่อน</span>
+          </button>
+          <button type="button" id="btnHomeJoinLink" class="home-mini-shortcut">
+            <span class="material-symbols-rounded is-violet">link</span>
+            <span>เข้าร่วมลิงก์เชิญ</span>
+          </button>
+        </div>
+
+        <!-- 4A. Recent Cloud History Preview (Signed In) -->
+        <section id="homeRecentCard" class="app-card home-recent-card hidden" aria-label="ประวัติล่าสุด">
+          <div class="home-recent-header">
+            <h3 class="home-recent-title">ประวัติล่าสุด</h3>
+            <button type="button" id="btnHomeSeeAllHistory" class="btn-text">ดูทั้งหมด</button>
+          </div>
+          <div id="homeRecentList" class="home-recent-list"></div>
+        </section>
+
+        <!-- 4B. Guest Mode Notice (Signed Out) -->
+        <section id="homeGuestNoticeCard" class="home-guest-notice hidden" aria-label="สถานะโหมด Guest">
+          <div class="home-guest-notice-icon">
+            <span class="material-symbols-rounded">cloud_off</span>
+          </div>
+          <div class="home-guest-notice-text">
+            <div class="home-guest-notice-title">กำลังใช้งานแบบ Guest</div>
+            <div class="home-guest-notice-sub">ข้อมูลเก็บในเครื่องนี้เท่านั้น เข้าสู่ระบบ Google เพื่อซิงค์ Cloud และแชร์ทริปกับเพื่อน</div>
+          </div>
+          <button type="button" id="btnHomeNoticeSignIn" class="btn btn-tonal btn-sm">
+            <span class="material-symbols-rounded">login</span>
+            <span>ล็อกอิน</span>
+          </button>
+        </section>
+      </main>
+    </section>
+
+    <!-- TRIP CALCULATOR VIEW -->
+    <div id="tripView" class="trip-view hidden">
     <!-- HERO HEADER + OVERLAPPING QUICK ACTIONS -->
     <header class="hero-wrapper">
       <div class="hero-bg" aria-hidden="true">
@@ -40,7 +206,9 @@
       <div class="hero-content">
         <!-- Top Bar -->
         <div class="hero-topbar">
-          <div class="brand-badge" aria-hidden="true">🏕️</div>
+          <button type="button" id="btnBackToHome" class="hero-icon-btn" title="กลับหน้าแรก" aria-label="กลับหน้าแรก">
+            <span class="material-symbols-rounded">arrow_back</span>
+          </button>
           <h1 class="brand-title">หารค่าทริป</h1>
 
           <button type="button" id="btnHeroShareTrip" class="hero-icon-btn" title="แชร์ทริปให้เพื่อนช่วยกรอก" aria-label="แชร์ทริปให้เพื่อนช่วยกรอก">
@@ -336,6 +504,7 @@
       <span class="material-symbols-rounded">add</span>
       <span>เพิ่มรายการ</span>
     </button>
+    </div> <!-- /#tripView -->
   </div>
 
   <!-- ===================================================================== -->
@@ -947,6 +1116,25 @@
     </div>
   </div>
 
+  <!-- 13. Join By Invite Link Dialog -->
+  <div id="dialogJoinByLink" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="joinByLinkTitle">
+    <div class="alert-dialog">
+      <h3 id="joinByLinkTitle" class="dialog-title">เข้าร่วมทริปด้วยลิงก์เชิญ</h3>
+      <p class="dialog-text">วางลิงก์ที่เพื่อนส่งมา (เช่น ?sharedTrip=...&amp;invite=...) เพื่อเข้าร่วมช่วยกรอกค่าใช้จ่าย</p>
+      <label class="app-textfield">
+        <span class="material-symbols-rounded field-icon">link</span>
+        <div class="field-inner">
+          <span class="field-label">ลิงก์เชิญทริป</span>
+          <input type="url" id="inputJoinInviteLink" placeholder="https://.../?sharedTrip=...&amp;invite=..." autocomplete="off" />
+        </div>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" id="btnCancelJoinByLink" class="btn-text">ยกเลิก</button>
+        <button type="button" id="btnSubmitJoinByLink" class="btn btn-primary" disabled>เข้าร่วม</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Hidden file input for Settlement Transfer Slip -->
   <input type="file" id="settlementSlipInput" accept="image/*" class="hidden" />
 
@@ -959,6 +1147,6 @@
   <!-- SCRIPTS -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   <script src="./summary-exporter.js?v=20261222_4"></script>
-  <script src="./app.js?v=20261222_4"></script>
+  <script src="./app.js?v=20261223_3"></script>
 </body>
 </html>

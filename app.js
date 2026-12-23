@@ -82,6 +82,9 @@
                 if (!dom.sheetCloudTrips.classList.contains("hidden")) {
                   renderCloudTripsList();
                 }
+                if (state.showHomeView) {
+                  renderHomeView();
+                }
 
                 // Real-time sync for the currently open personal Cloud trip
                 if (
@@ -136,6 +139,9 @@
                 updateQuickActionCounts();
                 if (!dom.sheetCloudTrips.classList.contains("hidden")) {
                   renderCloudTripsList();
+                }
+                if (state.showHomeView) {
+                  renderHomeView();
                 }
               },
               (err) => {
@@ -248,12 +254,18 @@
     }));
 
     const expenses = rawExpenses.map((e) => normalizeExpenseDoc(e.id, e));
+    const updatedAtMs =
+      data.updatedAt?.toMillis?.() ||
+      Number(data.updatedAtMs) ||
+      data.createdAt?.toMillis?.() ||
+      0;
 
     return {
       id,
       isShared: false,
       tripName: data.tripName || "ทริปไม่มีชื่อ",
       date: data.date || "",
+      updatedAtMs,
       totalAmount:
         typeof data.totalAmount === "number"
           ? data.totalAmount
@@ -848,15 +860,19 @@
     } catch (_) {}
   }
 
-  function saveActiveDraft() {
+  function saveActiveDraft(options = {}) {
     try {
+      const keepTs = Boolean(options && options.keepTimestamp);
+      const nextTs = keepTs ? state.draftUpdatedAtMs : Date.now();
+      state.draftUpdatedAtMs = nextTs;
       const draft = {
         tripId: state.tripId,
         sharedTripId: state.sharedTripId,
         tripName: state.tripName,
         members: state.members,
         expenses: state.expenses,
-        settlementStatus: state.settlementStatus
+        settlementStatus: state.settlementStatus,
+        updatedAtMs: nextTs
       };
       localStorage.setItem(STORAGE_KEYS.ACTIVE_DRAFT, JSON.stringify(draft));
     } catch (_) {}
@@ -875,6 +891,8 @@
       savedDraft?.settlementStatus && typeof savedDraft.settlementStatus === "object"
         ? savedDraft.settlementStatus
         : {},
+    draftUpdatedAtMs: Number(savedDraft?.updatedAtMs) || 0,
+    showHomeView: true,
     friendBook: loadLocalFriendBook(),
     balances: [],
     settlements: [],
@@ -924,6 +942,53 @@
   // ============================================================================
 
   const dom = {
+    // Home View & View Toggle
+    homeView: document.getElementById("homeView"),
+    tripView: document.getElementById("tripView"),
+    btnBackToHome: document.getElementById("btnBackToHome"),
+    btnHomeToggleTheme: document.getElementById("btnHomeToggleTheme"),
+    homeThemeIcon: document.getElementById("homeThemeIcon"),
+    btnHomeSignIn: document.getElementById("btnHomeSignIn"),
+    homeUserProfileWrap: document.getElementById("homeUserProfileWrap"),
+    btnHomeProfileAvatar: document.getElementById("btnHomeProfileAvatar"),
+    homeUserAvatarImg: document.getElementById("homeUserAvatarImg"),
+    homeUserAvatarFallback: document.getElementById("homeUserAvatarFallback"),
+    homeProfileDropdown: document.getElementById("homeProfileDropdown"),
+    homeUserDisplayName: document.getElementById("homeUserDisplayName"),
+    homeUserEmail: document.getElementById("homeUserEmail"),
+    btnHomeSignOut: document.getElementById("btnHomeSignOut"),
+    homeGreetingTitle: document.getElementById("homeGreetingTitle"),
+    homeGreetingSub: document.getElementById("homeGreetingSub"),
+    homeLatestCard: document.getElementById("homeLatestCard"),
+    homeLatestDot: document.getElementById("homeLatestDot"),
+    homeLatestSectionLabel: document.getElementById("homeLatestSectionLabel"),
+    homeLatestBadge: document.getElementById("homeLatestBadge"),
+    homeLatestTitle: document.getElementById("homeLatestTitle"),
+    homeLatestMeta: document.getElementById("homeLatestMeta"),
+    homeLatestTotal: document.getElementById("homeLatestTotal"),
+    btnHomeContinueLatest: document.getElementById("btnHomeContinueLatest"),
+    homeActionsRow: document.getElementById("homeActionsRow"),
+    btnHomeNewTrip: document.getElementById("btnHomeNewTrip"),
+    btnHomeHistory: document.getElementById("btnHomeHistory"),
+    homeHistorySub: document.getElementById("homeHistorySub"),
+    homeEmptyStartCard: document.getElementById("homeEmptyStartCard"),
+    btnHomeEmptyNewTrip: document.getElementById("btnHomeEmptyNewTrip"),
+    btnHomeEmptySecondary: document.getElementById("btnHomeEmptySecondary"),
+    homeEmptySecondaryIcon: document.getElementById("homeEmptySecondaryIcon"),
+    homeEmptySecondaryText: document.getElementById("homeEmptySecondaryText"),
+    btnHomeFriendBook: document.getElementById("btnHomeFriendBook"),
+    homeFriendBookLabel: document.getElementById("homeFriendBookLabel"),
+    btnHomeJoinLink: document.getElementById("btnHomeJoinLink"),
+    homeRecentCard: document.getElementById("homeRecentCard"),
+    btnHomeSeeAllHistory: document.getElementById("btnHomeSeeAllHistory"),
+    homeRecentList: document.getElementById("homeRecentList"),
+    homeGuestNoticeCard: document.getElementById("homeGuestNoticeCard"),
+    btnHomeNoticeSignIn: document.getElementById("btnHomeNoticeSignIn"),
+    dialogJoinByLink: document.getElementById("dialogJoinByLink"),
+    inputJoinInviteLink: document.getElementById("inputJoinInviteLink"),
+    btnCancelJoinByLink: document.getElementById("btnCancelJoinByLink"),
+    btnSubmitJoinByLink: document.getElementById("btnSubmitJoinByLink"),
+
     metaThemeColor: document.getElementById("metaThemeColor"),
     btnHeroShareTrip: document.getElementById("btnHeroShareTrip"),
     btnToggleTheme: document.getElementById("btnToggleTheme"),
@@ -1384,7 +1449,7 @@
     const skipAutoSync = Boolean(options && options.skipAutoSync);
     state.balances = calculateBalances(state.members, state.expenses);
     state.settlements = calculateSettlements(state.balances);
-    saveActiveDraft();
+    saveActiveDraft({ keepTimestamp: skipAutoSync });
     renderAll();
     if (!skipAutoSync) {
       scheduleCloudAutoSync();
@@ -1395,10 +1460,12 @@
     if (state.isDarkMode) {
       document.documentElement.setAttribute("data-theme", "dark");
       dom.themeIcon.textContent = "light_mode";
+      if (dom.homeThemeIcon) dom.homeThemeIcon.textContent = "light_mode";
       dom.metaThemeColor.setAttribute("content", "#0A0F1E");
     } else {
       document.documentElement.removeAttribute("data-theme");
       dom.themeIcon.textContent = "dark_mode";
+      if (dom.homeThemeIcon) dom.homeThemeIcon.textContent = "dark_mode";
       dom.metaThemeColor.setAttribute("content", "#1E1B4B");
     }
   }
@@ -2108,6 +2175,7 @@
       state.sharedTripId = tripId;
       saveActiveDraft();
       dom.dialogJoinSharedTrip.classList.add("hidden");
+      setView(false);
       attachSharedTripListeners(tripId);
       showMessage("✅ เข้าร่วมทริปที่แชร์เรียบร้อยแล้ว!");
     } catch (err) {
@@ -2487,6 +2555,304 @@
   // 10. Rendering Functions
   // ============================================================================
 
+  function setView(showHome) {
+    state.showHomeView = Boolean(showHome);
+    if (dom.homeView) dom.homeView.classList.toggle("hidden", !state.showHomeView);
+    if (dom.tripView) dom.tripView.classList.toggle("hidden", state.showHomeView);
+    if (dom.fabAddExpense && state.showHomeView) {
+      dom.fabAddExpense.classList.add("hidden");
+    }
+    if (state.showHomeView) {
+      renderHomeView();
+      window.scrollTo({ top: 0, behavior: "instant" });
+    } else {
+      renderAll();
+    }
+  }
+
+  function getCombinedSortedCloudTrips() {
+    return [...state.sharedTrips, ...state.cloudTrips].sort(
+      (a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0)
+    );
+  }
+
+  function parseInviteLinkInput(raw) {
+    const trimmed = (raw || "").trim();
+    if (!trimmed) return null;
+    try {
+      const urlObj =
+        trimmed.startsWith("http://") ||
+        trimmed.startsWith("https://") ||
+        trimmed.startsWith("tripcalc://")
+          ? new URL(trimmed)
+          : new URL(`https://placeholder/?${trimmed.replace(/^\?/, "")}`);
+      const tripId = (urlObj.searchParams.get("sharedTrip") || "").trim();
+      const token = (urlObj.searchParams.get("invite") || "").trim();
+      if (tripId && token) return { tripId, token };
+    } catch (_) {}
+    return null;
+  }
+
+  function openTripFromCloud(trip) {
+    if (!trip) return;
+    if (trip.isShared) {
+      cancelCloudAutoSync();
+      state.tripId = "";
+      state.sharedTripId = trip.id;
+      state.sharedTripMeta = {
+        ownerUid: trip.ownerUid,
+        ownerName: trip.ownerName,
+        ownerEmail: trip.ownerEmail,
+        ownerAvatar: trip.ownerAvatar,
+        inviteToken: trip.inviteToken,
+        shareEnabled: trip.shareEnabled,
+        allowedUids: trip.allowedUids,
+        collaborators: trip.collaborators
+      };
+      state.tripName = trip.tripName;
+      state.members = trip.members;
+      state.settlementStatus = trip.settlementStatus || {};
+      dom.tripNameInput.value = state.tripName;
+      setView(false);
+      recalculateState({ skipAutoSync: true });
+      attachSharedTripListeners(trip.id);
+      showMessage(`🤝 เปิดทริปแชร์ "${trip.tripName}" แบบเรียลไทม์แล้ว`);
+    } else {
+      cancelCloudAutoSync();
+      detachSharedTripListeners();
+      state.sharedTripId = "";
+      state.sharedTripMeta = null;
+      state.tripId = trip.id;
+      state.tripName = trip.tripName;
+      state.members = trip.members;
+      state.expenses = trip.expenses;
+      state.settlementStatus = trip.settlementStatus || {};
+      dom.tripNameInput.value = state.tripName;
+      setView(false);
+      recalculateState({ skipAutoSync: true });
+      showMessage(`📥 โหลดข้อมูล "${trip.tripName}" เพื่อแก้ไขเรียบร้อย`);
+    }
+  }
+
+  function startNewTripFromHome() {
+    cancelCloudAutoSync();
+    detachSharedTripListeners();
+    state.tripId = "";
+    state.sharedTripId = "";
+    state.sharedTripMeta = null;
+    state.tripName = defaultTripName();
+    state.members = [];
+    state.expenses = [];
+    state.settlementStatus = {};
+    state.expenseSearch = "";
+    state.expenseFilter = "all";
+    if (dom.expenseSearchInput) dom.expenseSearchInput.value = "";
+    if (dom.btnClearExpenseSearch) dom.btnClearExpenseSearch.classList.add("hidden");
+    dom.tripNameInput.value = state.tripName;
+    setView(false);
+    recalculateState({ skipAutoSync: true });
+  }
+
+  function renderHomeView() {
+    if (!dom.homeView) return;
+    const user = state.currentUser;
+    const isSignedIn = Boolean(user);
+    const combined = isSignedIn ? getCombinedSortedCloudTrips() : [];
+    const latestCloud = combined[0] || null;
+    const hasDraftContent =
+      state.members.length > 0 ||
+      state.expenses.length > 0 ||
+      Boolean(state.tripId) ||
+      Boolean(state.sharedTripId);
+    const draftIsUnsavedLocal =
+      hasDraftContent && !state.tripId && !state.sharedTripId;
+
+    let latestSource = null;
+    if (!isSignedIn) {
+      if (hasDraftContent) latestSource = { type: "draft" };
+    } else if (!latestCloud) {
+      if (hasDraftContent) latestSource = { type: "draft" };
+    } else if (
+      draftIsUnsavedLocal &&
+      state.draftUpdatedAtMs > (latestCloud.updatedAtMs || 0)
+    ) {
+      latestSource = { type: "draft" };
+    } else {
+      latestSource = { type: "cloud", trip: latestCloud };
+    }
+
+    // Greeting
+    if (user) {
+      const firstName =
+        (user.displayName || "").trim().split(/\s+/)[0] ||
+        (user.email || "").split("@")[0] ||
+        "ผู้ใช้";
+      dom.homeGreetingTitle.textContent = `สวัสดี, ${firstName} 👋`;
+      dom.homeGreetingSub.textContent =
+        "เปิดทริปล่าสุดเพื่อกรอกต่อ หรือเริ่มสร้างทริปใหม่ได้เลย";
+    } else {
+      dom.homeGreetingTitle.textContent = "พร้อมหารค่าทริปแล้วหรือยัง? 👋";
+      dom.homeGreetingSub.textContent =
+        "ใช้งานแบบ Guest ได้ทันที (เก็บในเครื่อง) หรือเข้าสู่ระบบเพื่อซิงค์ Cloud";
+    }
+
+    // Shortcut friend book count
+    dom.homeFriendBookLabel.textContent =
+      state.friendBook.length > 0
+        ? `สมุดเพื่อน (${state.friendBook.length})`
+        : "สมุดเพื่อน";
+
+    // Latest trip vs empty start
+    const hasLatest = Boolean(latestSource);
+    dom.homeLatestCard.classList.toggle("hidden", !hasLatest);
+    dom.homeActionsRow.classList.toggle("hidden", !hasLatest);
+    dom.homeEmptyStartCard.classList.toggle("hidden", hasLatest);
+
+    if (hasLatest) {
+      let badgeText = "Cloud";
+      let badgeClass = "";
+      let dotColor = "var(--primary)";
+      if (latestSource.type === "cloud") {
+        const t = latestSource.trip;
+        const isShared = Boolean(t.isShared);
+        const isOwner = isShared && t.ownerUid === user?.uid;
+        const expCount = isShared ? t.expensesCount || 0 : t.expenses.length;
+        const total =
+          typeof t.totalAmount === "number"
+            ? t.totalAmount
+            : t.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+        const dateStr =
+          t.date || (t.updatedAtMs ? formatThaiDate(t.updatedAtMs) : "");
+        dom.homeLatestSectionLabel.textContent = "ทริปล่าสุดของคุณ";
+        dom.homeLatestTitle.textContent = t.tripName || "ทริปไม่มีชื่อ";
+        dom.homeLatestMeta.textContent = dateStr
+          ? `${t.members.length} คน · ${expCount} รายการ · ${dateStr}`
+          : `${t.members.length} คน · ${expCount} รายการ`;
+        dom.homeLatestTotal.textContent = `฿${formatAmount(total)}`;
+        if (isShared && !t.shareEnabled) {
+          badgeText = "ปิดรับแก้ไข";
+          badgeClass = "is-amber";
+          dotColor = "#F59E0B";
+        } else if (isShared && isOwner) {
+          badgeText = "แชร์ · เจ้าของ";
+          badgeClass = "is-teal";
+          dotColor = "#14B8A6";
+        } else if (isShared) {
+          badgeText = "แชร์ · ร่วมกรอก";
+          badgeClass = "";
+          dotColor = "#4F46E5";
+        } else {
+          badgeText = "Cloud";
+          badgeClass = "";
+          dotColor = "#4F46E5";
+        }
+        dom.btnHomeContinueLatest.onclick = () => openTripFromCloud(t);
+      } else {
+        const total = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+        const dateStr = state.draftUpdatedAtMs
+          ? formatThaiDate(state.draftUpdatedAtMs)
+          : "";
+        dom.homeLatestSectionLabel.textContent = "ทริปล่าสุดในเครื่อง";
+        dom.homeLatestTitle.textContent = state.tripName || defaultTripName();
+        dom.homeLatestMeta.textContent = dateStr
+          ? `${state.members.length} คน · ${state.expenses.length} รายการ · ${dateStr}`
+          : `${state.members.length} คน · ${state.expenses.length} รายการ`;
+        dom.homeLatestTotal.textContent = `฿${formatAmount(total)}`;
+        badgeText = "ในเครื่อง";
+        badgeClass = "is-amber";
+        dotColor = "#F59E0B";
+        dom.btnHomeContinueLatest.onclick = () => {
+          setView(false);
+          if (state.sharedTripId && state.currentUser) {
+            attachSharedTripListeners(state.sharedTripId);
+          }
+        };
+      }
+      dom.homeLatestBadge.textContent = badgeText;
+      dom.homeLatestBadge.className = `home-status-pill ${badgeClass}`.trim();
+      dom.homeLatestDot.style.background = dotColor;
+
+      dom.homeHistorySub.textContent = isSignedIn
+        ? combined.length > 0
+          ? `ดูทั้งหมด ${combined.length} ทริป`
+          : "ยังไม่มีประวัติ"
+        : "เข้าสู่ระบบเพื่อดู";
+    } else {
+      dom.homeEmptySecondaryIcon.textContent = isSignedIn ? "history" : "login";
+      dom.homeEmptySecondaryText.textContent = isSignedIn
+        ? "ตรวจสอบประวัติทริปบน Cloud"
+        : "เข้าสู่ระบบเพื่อดึงประวัติจาก Cloud";
+    }
+
+    // Recent preview list (Signed In) vs Guest notice
+    const featuredCloudId =
+      latestSource?.type === "cloud" ? latestSource.trip.id : null;
+    const previewTrips = isSignedIn
+      ? combined.filter((t) => t.id !== featuredCloudId).slice(0, 3)
+      : [];
+
+    dom.homeRecentCard.classList.toggle(
+      "hidden",
+      !isSignedIn || previewTrips.length === 0
+    );
+    dom.homeGuestNoticeCard.classList.toggle("hidden", isSignedIn);
+
+    if (isSignedIn && previewTrips.length > 0) {
+      dom.homeRecentList.innerHTML = "";
+      previewTrips.forEach((trip) => {
+        const isShared = Boolean(trip.isShared);
+        const isOwner = isShared && trip.ownerUid === user.uid;
+        const expCount = isShared ? trip.expensesCount || 0 : trip.expenses.length;
+        const total =
+          typeof trip.totalAmount === "number"
+            ? trip.totalAmount
+            : trip.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+        const dateStr =
+          trip.date || (trip.updatedAtMs ? formatThaiDate(trip.updatedAtMs) : "");
+        const roleSuffix = !isShared
+          ? `${expCount} รายการ`
+          : !trip.shareEnabled
+          ? "ปิดรับแก้ไข"
+          : isOwner
+          ? "เจ้าของ"
+          : "ร่วมกรอก";
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "home-recent-row";
+
+        const iconBox = document.createElement("div");
+        iconBox.className = `home-recent-icon ${isShared ? "is-shared" : ""}`;
+        iconBox.innerHTML = `<span class="material-symbols-rounded">${isShared ? "group" : "history"}</span>`;
+
+        const main = document.createElement("div");
+        main.className = "home-recent-main";
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "home-recent-name";
+        nameEl.textContent = trip.tripName || "ทริปไม่มีชื่อ";
+
+        const subEl = document.createElement("div");
+        subEl.className = "home-recent-sub";
+        subEl.textContent = dateStr
+          ? `${dateStr} · ${trip.members.length} คน · ${roleSuffix}`
+          : `${trip.members.length} คน · ${roleSuffix}`;
+
+        const amtEl = document.createElement("div");
+        amtEl.className = "home-recent-amount";
+        amtEl.textContent = `฿${formatAmount(total)}`;
+
+        main.appendChild(nameEl);
+        main.appendChild(subEl);
+        btn.appendChild(iconBox);
+        btn.appendChild(main);
+        btn.appendChild(amtEl);
+        btn.addEventListener("click", () => openTripFromCloud(trip));
+        dom.homeRecentList.appendChild(btn);
+      });
+    }
+  }
+
   function renderAll() {
     renderHeroSection();
     renderSharedTripBanner();
@@ -2496,6 +2862,9 @@
     renderSettlementsSection();
     renderCategoryStatsSection();
     updateQuickActionCounts();
+    if (state.showHomeView) {
+      renderHomeView();
+    }
   }
 
   function renderSharedTripBanner() {
@@ -2673,6 +3042,9 @@
       dom.btnSignIn.classList.remove("hidden");
       dom.userProfileWrap.classList.add("hidden");
       dom.profileDropdown.classList.add("hidden");
+      if (dom.btnHomeSignIn) dom.btnHomeSignIn.classList.remove("hidden");
+      if (dom.homeUserProfileWrap) dom.homeUserProfileWrap.classList.add("hidden");
+      if (dom.homeProfileDropdown) dom.homeProfileDropdown.classList.add("hidden");
     } else {
       dom.btnSignIn.classList.add("hidden");
       dom.userProfileWrap.classList.remove("hidden");
@@ -2689,6 +3061,25 @@
         dom.userAvatarFallback.classList.remove("hidden");
         applyAvatarStyle(dom.userAvatarFallback, displayName);
       }
+
+      if (dom.btnHomeSignIn) dom.btnHomeSignIn.classList.add("hidden");
+      if (dom.homeUserProfileWrap) dom.homeUserProfileWrap.classList.remove("hidden");
+      if (dom.homeUserDisplayName) dom.homeUserDisplayName.textContent = displayName;
+      if (dom.homeUserEmail) dom.homeUserEmail.textContent = user.email || "";
+      if (dom.homeUserAvatarImg && dom.homeUserAvatarFallback) {
+        if (user.photoURL) {
+          dom.homeUserAvatarImg.src = user.photoURL;
+          dom.homeUserAvatarImg.classList.remove("hidden");
+          dom.homeUserAvatarFallback.classList.add("hidden");
+        } else {
+          dom.homeUserAvatarImg.classList.add("hidden");
+          dom.homeUserAvatarFallback.classList.remove("hidden");
+          applyAvatarStyle(dom.homeUserAvatarFallback, displayName);
+        }
+      }
+    }
+    if (state.showHomeView) {
+      renderHomeView();
     }
   }
 
@@ -4598,40 +4989,7 @@
 
       row.addEventListener("click", () => {
         dom.sheetCloudTrips.classList.add("hidden");
-        if (isShared) {
-          state.tripId = "";
-          state.sharedTripId = trip.id;
-          state.sharedTripMeta = {
-            ownerUid: trip.ownerUid,
-            ownerName: trip.ownerName,
-            ownerEmail: trip.ownerEmail,
-            ownerAvatar: trip.ownerAvatar,
-            inviteToken: trip.inviteToken,
-            shareEnabled: trip.shareEnabled,
-            allowedUids: trip.allowedUids,
-            collaborators: trip.collaborators
-          };
-          state.tripName = trip.tripName;
-          state.members = trip.members;
-          state.settlementStatus = trip.settlementStatus || {};
-          dom.tripNameInput.value = state.tripName;
-          recalculateState({ skipAutoSync: true });
-          attachSharedTripListeners(trip.id);
-          showMessage(`🤝 เปิดทริปแชร์ "${trip.tripName}" แบบเรียลไทม์แล้ว`);
-        } else {
-          cancelCloudAutoSync();
-          detachSharedTripListeners();
-          state.sharedTripId = "";
-          state.sharedTripMeta = null;
-          state.tripId = trip.id;
-          state.tripName = trip.tripName;
-          state.members = trip.members;
-          state.expenses = trip.expenses;
-          state.settlementStatus = trip.settlementStatus || {};
-          dom.tripNameInput.value = state.tripName;
-          recalculateState({ skipAutoSync: true });
-          showMessage(`📥 โหลดข้อมูล "${trip.tripName}" เพื่อแก้ไขเรียบร้อย`);
-        }
+        openTripFromCloud(trip);
       });
 
       dom.cloudTripsList.appendChild(row);
@@ -4860,6 +5218,99 @@
       });
     }
 
+    // Home View Navigation & Controls
+    if (dom.btnBackToHome) {
+      dom.btnBackToHome.addEventListener("click", () => {
+        if (cloudAutoSyncTimer && !isSharedTripActive() && state.tripId) {
+          cancelCloudAutoSync();
+          saveTripToCloud({ silent: true });
+        }
+        setView(true);
+      });
+    }
+    if (dom.btnHomeToggleTheme) {
+      dom.btnHomeToggleTheme.addEventListener("click", () => {
+        state.isDarkMode = !state.isDarkMode;
+        saveDarkModePref(state.isDarkMode);
+        applyTheme();
+      });
+    }
+    if (dom.btnHomeSignIn) {
+      dom.btnHomeSignIn.addEventListener("click", triggerGoogleSignIn);
+    }
+    if (dom.btnHomeNoticeSignIn) {
+      dom.btnHomeNoticeSignIn.addEventListener("click", triggerGoogleSignIn);
+    }
+    if (dom.btnHomeProfileAvatar) {
+      dom.btnHomeProfileAvatar.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        dom.homeProfileDropdown.classList.toggle("hidden");
+      });
+    }
+    if (dom.btnHomeSignOut) {
+      dom.btnHomeSignOut.addEventListener("click", async () => {
+        dom.btnSignOut.click();
+      });
+    }
+    if (dom.btnHomeNewTrip) {
+      dom.btnHomeNewTrip.addEventListener("click", startNewTripFromHome);
+    }
+    if (dom.btnHomeEmptyNewTrip) {
+      dom.btnHomeEmptyNewTrip.addEventListener("click", startNewTripFromHome);
+    }
+    if (dom.btnHomeEmptySecondary) {
+      dom.btnHomeEmptySecondary.addEventListener("click", () => {
+        if (state.currentUser) {
+          openCloudTripsSheet();
+        } else {
+          triggerGoogleSignIn();
+        }
+      });
+    }
+    if (dom.btnHomeHistory) {
+      dom.btnHomeHistory.addEventListener("click", openCloudTripsSheet);
+    }
+    if (dom.btnHomeSeeAllHistory) {
+      dom.btnHomeSeeAllHistory.addEventListener("click", openCloudTripsSheet);
+    }
+    if (dom.btnHomeFriendBook) {
+      dom.btnHomeFriendBook.addEventListener("click", openFriendBookSheet);
+    }
+    if (dom.btnHomeJoinLink) {
+      dom.btnHomeJoinLink.addEventListener("click", () => {
+        dom.inputJoinInviteLink.value = "";
+        dom.btnSubmitJoinByLink.disabled = true;
+        dom.dialogJoinByLink.classList.remove("hidden");
+        setTimeout(() => dom.inputJoinInviteLink.focus(), 60);
+      });
+    }
+    if (dom.inputJoinInviteLink) {
+      dom.inputJoinInviteLink.addEventListener("input", () => {
+        dom.btnSubmitJoinByLink.disabled = !dom.inputJoinInviteLink.value.trim();
+      });
+    }
+    if (dom.btnCancelJoinByLink) {
+      dom.btnCancelJoinByLink.addEventListener("click", () => {
+        dom.dialogJoinByLink.classList.add("hidden");
+      });
+    }
+    if (dom.btnSubmitJoinByLink) {
+      dom.btnSubmitJoinByLink.addEventListener("click", () => {
+        const parsed = parseInviteLinkInput(dom.inputJoinInviteLink.value);
+        if (!parsed) {
+          showMessage("รูปแบบลิงก์เชิญไม่ถูกต้อง (ต้องมี ?sharedTrip=...&invite=...)");
+          return;
+        }
+        dom.dialogJoinByLink.classList.add("hidden");
+        state.pendingJoin = parsed;
+        if (state.currentUser) {
+          processPendingJoinSharedTrip();
+        } else {
+          showJoinSharedTripDialog("signin");
+        }
+      });
+    }
+
     dom.btnProfileAvatar.addEventListener("click", (ev) => {
       ev.stopPropagation();
       dom.profileDropdown.classList.toggle("hidden");
@@ -4867,6 +5318,7 @@
 
     document.addEventListener("click", () => {
       dom.profileDropdown.classList.add("hidden");
+      if (dom.homeProfileDropdown) dom.homeProfileDropdown.classList.add("hidden");
     });
 
     dom.btnSignOut.addEventListener("click", async () => {
@@ -5508,6 +5960,7 @@
     setupEvents();
     recalculateState({ skipAutoSync: true });
     renderProfileHeader();
+    setView(true);
     if (state.pendingJoin) {
       showJoinSharedTripDialog("signin");
     }
