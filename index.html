@@ -25,7 +25,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261223_13" />
+  <link rel="stylesheet" href="./styles.css?v=20261223_14" />
 </head>
 <body>
   <div class="app-shell">
@@ -166,6 +166,17 @@
             <span>เข้าร่วมลิงก์เชิญ</span>
           </button>
         </div>
+
+        <a href="./guide.html" class="home-guide-link">
+          <div class="home-guide-link-icon">
+            <span class="material-symbols-rounded">menu_book</span>
+          </div>
+          <div class="home-guide-link-text">
+            <div class="home-guide-link-title">วิธีใช้งาน</div>
+            <div class="home-guide-link-sub">คู่มือเพิ่มเพื่อน หารบิล QR พร้อมเพย์ และแชร์ทริป</div>
+          </div>
+          <span class="material-symbols-rounded home-guide-link-arrow">chevron_right</span>
+        </a>
 
         <!-- 4A. Recent Cloud History Preview (Signed In) -->
         <section id="homeRecentCard" class="app-card home-recent-card hidden" aria-label="ประวัติล่าสุด">
@@ -512,6 +523,11 @@
           <span class="material-symbols-rounded">cloud_upload</span>
           <span id="btnBottomSaveCloudText">บันทึกทริปขึ้น Cloud</span>
         </button>
+
+        <a href="./guide.html" class="guide-footer-link">
+          <span class="material-symbols-rounded">menu_book</span>
+          <span>วิธีใช้งานแอปหารค่าทริป</span>
+        </a>
       </section>
     </main>
 
