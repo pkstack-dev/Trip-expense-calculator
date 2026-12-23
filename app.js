@@ -1526,7 +1526,7 @@
       document.documentElement.setAttribute("data-theme", "dark");
       dom.themeIcon.textContent = "light_mode";
       if (dom.homeThemeIcon) dom.homeThemeIcon.textContent = "light_mode";
-      dom.metaThemeColor.setAttribute("content", "#161E2E");
+      dom.metaThemeColor.setAttribute("content", "#131B29");
     } else {
       document.documentElement.removeAttribute("data-theme");
       dom.themeIcon.textContent = "dark_mode";

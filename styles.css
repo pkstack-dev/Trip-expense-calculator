@@ -21,6 +21,7 @@
 
   /* Light Color Scheme (LightColors in Theme.kt) */
   --primary: #4F46E5;
+  --primary-text: #4F46E5;
   --on-primary: #FFFFFF;
   --primary-container: #E0E7FF;
   --on-primary-container: #312E81;
@@ -57,6 +58,7 @@
 [data-theme="dark"] {
   /* Dark Color Scheme — Slate Indigo Dimmed (Matching Theme.kt) */
   --primary: #6366F1;
+  --primary-text: #A5B4FC;
   --on-primary: #FFFFFF;
   --primary-container: #2D3566;
   --on-primary-container: #E0E7FF;
@@ -64,27 +66,27 @@
   --on-secondary: #042F2E;
   --secondary-container: #154E4B;
   --on-secondary-container: #CCFBF1;
-  --tertiary: #A78BFA;
-  --background: #161E2E;
-  --on-background: #F8FAFC;
-  --surface: #1F293B;
-  --on-surface: #F8FAFC;
-  --surface-variant: #2A364B;
-  --on-surface-variant: #B0BDD1;
-  --outline: #52627C;
-  --outline-variant: #36445C;
+  --tertiary: #C4B5FD;
+  --background: #131B29;
+  --on-background: #FFFFFF;
+  --surface: #263347;
+  --on-surface: #FFFFFF;
+  --surface-variant: #324159;
+  --on-surface-variant: #D1DBE8;
+  --outline: #647796;
+  --outline-variant: #43536E;
   --error: #FB7185;
   --inverse-surface: #E2E8F0;
   --inverse-on-surface: #0F172A;
 
-  --positive-color: #34D399;
-  --positive-bg: rgba(52, 211, 153, 0.16);
-  --negative-color: #FB923C;
-  --negative-bg: rgba(251, 146, 60, 0.16);
+  --positive-color: #6EE7B7;
+  --positive-bg: rgba(16, 185, 129, 0.22);
+  --negative-color: #FDBA74;
+  --negative-bg: rgba(249, 115, 22, 0.22);
   --pp-badge-text: #5EEAD4;
-  --pp-badge-bg: rgba(45, 212, 191, 0.18);
+  --pp-badge-bg: rgba(45, 212, 191, 0.22);
 
-  --card-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
+  --card-shadow: 0 6px 22px rgba(0, 0, 0, 0.24);
   --card-border: 1px solid var(--outline-variant);
 }
 
@@ -3797,4 +3799,111 @@ button:disabled {
 
 .pull-check-circle .material-symbols-rounded {
   font-size: 15px;
+}
+
+/* ==========================================================================
+   Dark Mode High-Contrast Text & Icon Polish (WCAG AA+)
+   ========================================================================== */
+
+[data-theme="dark"] .qa-indigo {
+  background: rgba(129, 140, 248, 0.22);
+  color: var(--primary-text);
+}
+
+[data-theme="dark"] .qa-amber {
+  background: rgba(251, 191, 36, 0.2);
+  color: #FCD34D;
+}
+
+[data-theme="dark"] .qa-teal {
+  background: rgba(45, 212, 191, 0.2);
+  color: #5EEAD4;
+}
+
+[data-theme="dark"] .qa-rose {
+  background: rgba(251, 113, 133, 0.2);
+  color: #FDA4AF;
+}
+
+[data-theme="dark"] .add-bubble-circle {
+  background: rgba(129, 140, 248, 0.16);
+  border-color: rgba(165, 180, 252, 0.65);
+  color: var(--primary-text);
+}
+
+[data-theme="dark"] .add-bubble-label {
+  color: var(--primary-text);
+}
+
+[data-theme="dark"] .icon-btn-edit {
+  color: var(--primary-text);
+}
+
+[data-theme="dark"] .icon-btn-delete {
+  color: #FDA4AF;
+}
+
+[data-theme="dark"] .settlement-amount {
+  color: var(--primary-text);
+}
+
+[data-theme="dark"] .settlement-box.is-paid .settlement-desc,
+[data-theme="dark"] .settlement-box.is-paid .settlement-amount {
+  opacity: 0.78;
+}
+
+[data-theme="dark"] .promptpay-copy-chip {
+  border-color: rgba(165, 180, 252, 0.35);
+}
+
+[data-theme="dark"] .promptpay-copy-chip .material-symbols-rounded {
+  color: var(--primary-text);
+}
+
+[data-theme="dark"] .btn-outlined {
+  color: var(--primary-text);
+  border-color: rgba(165, 180, 252, 0.42);
+  background: rgba(99, 102, 241, 0.08);
+}
+
+[data-theme="dark"] .btn-outlined:hover:not(:disabled) {
+  background: rgba(99, 102, 241, 0.16);
+  border-color: rgba(165, 180, 252, 0.65);
+}
+
+[data-theme="dark"] .btn-text,
+[data-theme="dark"] .btn-text-sm {
+  color: var(--primary-text);
+}
+
+[data-theme="dark"] .btn-tonal {
+  background: #313E70;
+  color: #EEF2FF;
+}
+
+[data-theme="dark"] .group-toggle-pill {
+  color: var(--primary-text);
+}
+
+[data-theme="dark"] .group-chip.is-add {
+  color: var(--primary-text);
+  border-color: rgba(165, 180, 252, 0.5);
+}
+
+[data-theme="dark"] .settlement-chip-btn {
+  color: #E2E8F0;
+  border-color: var(--outline);
+}
+
+[data-theme="dark"] .expense-split-pill {
+  background: rgba(167, 139, 250, 0.22);
+  color: #DDD6FE;
+}
+
+[data-theme="dark"] .badge-positive {
+  border: 1px solid rgba(110, 231, 183, 0.35);
+}
+
+[data-theme="dark"] .badge-negative {
+  border: 1px solid rgba(253, 186, 116, 0.35);
 }
