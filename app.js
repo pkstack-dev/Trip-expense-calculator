@@ -1157,14 +1157,14 @@
     settlementsList: document.getElementById("settlementsList"),
 
     // Export Card & FAB
+    btnOpenExportSheet: document.getElementById("btnOpenExportSheet"),
+    sheetExportSummary: document.getElementById("sheetExportSummary"),
     btnCopyLineSummary: document.getElementById("btnCopyLineSummary"),
     btnShareImageSummary: document.getElementById("btnShareImageSummary"),
     btnShareTextSummary: document.getElementById("btnShareTextSummary"),
     btnExportCsv: document.getElementById("btnExportCsv"),
     btnOpenShareTripSheet: document.getElementById("btnOpenShareTripSheet"),
     btnOpenShareTripText: document.getElementById("btnOpenShareTripText"),
-    btnBottomSaveCloud: document.getElementById("btnBottomSaveCloud"),
-    btnBottomSaveCloudText: document.getElementById("btnBottomSaveCloudText"),
     fabAddExpense: document.getElementById("fabAddExpense"),
 
     // Add Member Sheet
@@ -1677,14 +1677,10 @@
     if (!state.isLoadingCloud) {
       if (isSharedTripActive()) {
         dom.qaSaveLabel.textContent = tr("ซิงค์สดแล้ว", "Live Synced");
-        dom.btnBottomSaveCloudText.textContent = tr("ซิงค์ทริปแชร์อัตโนมัติแล้ว", "Shared trip auto-synced");
       } else {
         dom.qaSaveLabel.textContent = state.tripId
           ? tr("ซิงค์อัตโนมัติ", "Auto Sync")
           : tr("บันทึก Cloud", "Save Cloud");
-        dom.btnBottomSaveCloudText.textContent = state.tripId
-          ? tr("ซิงค์ทริปอัตโนมัติแล้ว (กดเพื่ออัปเดตทันที)", "Auto-synced to Cloud (tap to update now)")
-          : tr("บันทึกทริปขึ้น Cloud", "Save Trip to Cloud");
       }
     }
     if (dom.btnOpenShareTripText) {
@@ -1744,7 +1740,6 @@
   function setCloudLoading(loading) {
     state.isLoadingCloud = loading;
     dom.qaSaveCloud.disabled = loading;
-    dom.btnBottomSaveCloud.disabled = loading;
     dom.qaSaveIcon.classList.toggle("hidden", loading);
     dom.qaSaveSpinner.classList.toggle("hidden", !loading);
     dom.qaSaveLabel.textContent = loading
@@ -1752,11 +1747,6 @@
       : state.tripId
       ? tr("อัปเดต Cloud", "Update Cloud")
       : tr("บันทึก Cloud", "Save Cloud");
-    dom.btnBottomSaveCloudText.textContent = loading
-      ? tr("กำลังบันทึก...", "Saving...")
-      : state.tripId
-      ? tr("อัปเดตทริปนี้บน Cloud", "Update Trip on Cloud")
-      : tr("บันทึกทริปขึ้น Cloud", "Save Trip to Cloud");
   }
 
   async function saveTripToCloud(options = {}) {
@@ -6745,7 +6735,10 @@
 
     // Export CSV
     if (dom.btnExportCsv) {
-      dom.btnExportCsv.addEventListener("click", exportTripCsv);
+      dom.btnExportCsv.addEventListener("click", () => {
+        if (dom.sheetExportSummary) dom.sheetExportSummary.classList.add("hidden");
+        exportTripCsv();
+      });
     }
 
     // Snackbar Undo Button
@@ -6794,7 +6787,14 @@
     });
 
     // Export & Share Actions
+    if (dom.btnOpenExportSheet && dom.sheetExportSummary) {
+      dom.btnOpenExportSheet.addEventListener("click", () => {
+        dom.sheetExportSummary.classList.remove("hidden");
+      });
+    }
+
     dom.btnCopyLineSummary.addEventListener("click", () => {
+      if (dom.sheetExportSummary) dom.sheetExportSummary.classList.add("hidden");
       const text = generateLineSummary(
         state.tripName,
         state.members,
@@ -6809,6 +6809,7 @@
     });
 
     dom.btnShareTextSummary.addEventListener("click", async () => {
+      if (dom.sheetExportSummary) dom.sheetExportSummary.classList.add("hidden");
       const text = generateLineSummary(
         state.tripName,
         state.members,
@@ -6830,8 +6831,10 @@
       copyTextToClipboard(text, tr("คัดลอกสรุปข้อความแล้ว", "Summary text copied!"));
     });
 
-    dom.btnShareImageSummary.addEventListener("click", openSummaryImagePreviewSheet);
-    dom.btnBottomSaveCloud.addEventListener("click", saveTripToCloud);
+    dom.btnShareImageSummary.addEventListener("click", () => {
+      if (dom.sheetExportSummary) dom.sheetExportSummary.classList.add("hidden");
+      openSummaryImagePreviewSheet();
+    });
 
     // Image Preview Sheet Actions
     dom.btnDownloadSummaryImg.addEventListener("click", downloadSummaryImage);

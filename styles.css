@@ -1408,6 +1408,119 @@ button:disabled {
   gap: 10px;
 }
 
+.export-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.export-option-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid transparent;
+  background: rgba(241, 245, 249, 0.72);
+  color: var(--on-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.export-option-row:hover {
+  background: var(--surface-variant);
+}
+
+.export-option-row:active {
+  transform: scale(0.985);
+}
+
+[data-theme="dark"] .export-option-row {
+  background: rgba(50, 65, 89, 0.72);
+  border-color: var(--outline-variant);
+}
+
+[data-theme="dark"] .export-option-row:hover {
+  background: var(--surface-variant);
+}
+
+.export-option-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.export-option-icon .material-symbols-rounded {
+  font-size: 21px;
+}
+
+.export-option-icon.is-line {
+  background: rgba(6, 199, 85, 0.14);
+  color: #06C755;
+}
+
+.export-option-icon.is-indigo {
+  background: rgba(79, 70, 229, 0.14);
+  color: #4F46E5;
+}
+
+.export-option-icon.is-teal {
+  background: rgba(20, 184, 166, 0.14);
+  color: #0D9488;
+}
+
+.export-option-icon.is-amber {
+  background: rgba(245, 158, 11, 0.16);
+  color: #D97706;
+}
+
+[data-theme="dark"] .export-option-icon.is-line {
+  background: rgba(74, 222, 128, 0.2);
+  color: #4ADE80;
+}
+
+[data-theme="dark"] .export-option-icon.is-indigo {
+  background: rgba(165, 180, 252, 0.2);
+  color: #A5B4FC;
+}
+
+[data-theme="dark"] .export-option-icon.is-teal {
+  background: rgba(94, 234, 212, 0.2);
+  color: #5EEAD4;
+}
+
+[data-theme="dark"] .export-option-icon.is-amber {
+  background: rgba(252, 211, 77, 0.2);
+  color: #FCD34D;
+}
+
+.export-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.export-option-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--on-surface);
+  line-height: 1.3;
+}
+
+.export-option-sub {
+  font-size: 12.5px;
+  color: var(--on-surface-variant);
+  line-height: 1.35;
+}
+
 /* Extended FAB */
 .extended-fab {
   position: fixed;

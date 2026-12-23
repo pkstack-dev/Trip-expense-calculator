@@ -25,7 +25,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261223_17" />
+  <link rel="stylesheet" href="./styles.css?v=20261223_18" />
 </head>
 <body>
   <div class="app-shell">
@@ -42,6 +42,10 @@
             <h1 class="brand-title home-brand-title" data-en="Trip Split">หารค่าทริป</h1>
 
             <button type="button" id="btnHomeToggleLang" class="hero-icon-btn hero-lang-btn" title="เปลี่ยนภาษาเป็นอังกฤษ" aria-label="เปลี่ยนภาษาเป็นอังกฤษ">TH</button>
+
+            <a href="./guide.html" class="hero-icon-btn" title="วิธีใช้งาน" aria-label="วิธีใช้งาน" data-en-title="How to use" data-en-aria="How to use">
+              <span class="material-symbols-rounded">help</span>
+            </a>
 
             <button type="button" id="btnHomeToggleTheme" class="hero-icon-btn" title="สลับโหมดสี" aria-label="สลับโหมดสี" data-en-title="Toggle theme" data-en-aria="Toggle theme">
               <span class="material-symbols-rounded" id="homeThemeIcon">dark_mode</span>
@@ -169,17 +173,6 @@
           </button>
         </div>
 
-        <a href="./guide.html" class="home-guide-link">
-          <div class="home-guide-link-icon">
-            <span class="material-symbols-rounded">menu_book</span>
-          </div>
-          <div class="home-guide-link-text">
-            <div class="home-guide-link-title" data-en="How to use">วิธีใช้งาน</div>
-            <div class="home-guide-link-sub" data-en="Guide for adding friends, splitting bills, PromptPay QR, and sharing trips">คู่มือเพิ่มเพื่อน หารบิล QR พร้อมเพย์ และแชร์ทริป</div>
-          </div>
-          <span class="material-symbols-rounded home-guide-link-arrow">chevron_right</span>
-        </a>
-
         <!-- 4A. Recent Cloud History Preview (Signed In) -->
         <section id="homeRecentCard" class="app-card home-recent-card hidden" aria-label="ประวัติล่าสุด" data-en-aria="Recent history">
           <div class="home-recent-header">
@@ -217,6 +210,17 @@
             <div class="home-coffee-sub" data-en="Enjoying this app? Support further development on Ko-fi">ชอบแอปนี้? เลี้ยงกาแฟเป็นกำลังใจพัฒนาต่อผ่าน Ko-fi</div>
           </div>
           <span class="material-symbols-rounded home-guide-link-arrow">open_in_new</span>
+        </a>
+
+        <a href="./guide.html" class="home-guide-link">
+          <div class="home-guide-link-icon">
+            <span class="material-symbols-rounded">menu_book</span>
+          </div>
+          <div class="home-guide-link-text">
+            <div class="home-guide-link-title" data-en="How to use">วิธีใช้งาน</div>
+            <div class="home-guide-link-sub" data-en="Guide for adding friends, splitting bills, PromptPay QR, and sharing trips">คู่มือเพิ่มเพื่อน หารบิล QR พร้อมเพย์ และแชร์ทริป</div>
+          </div>
+          <span class="material-symbols-rounded home-guide-link-arrow">chevron_right</span>
         </a>
       </main>
     </section>
@@ -506,43 +510,22 @@
       </section>
 
       <!-- 5. SHARE & EXPORT CARD -->
-      <section class="app-card" id="exportCard" aria-label="แชร์สรุปและบันทึก" data-en-aria="Share summary and save">
+      <section class="app-card" id="exportCard" aria-label="แชร์สรุปและชวนเพื่อน" data-en-aria="Share summary and invite">
         <div class="section-header">
           <div class="section-header-text">
-            <h2 class="section-title" data-en="Share Summary &amp; Save">แชร์สรุป &amp; บันทึก</h2>
-            <p class="section-subtitle" data-en="Share as a LINE-ready message or export as a clean summary image">เลือกแชร์เป็นข้อความสำหรับ LINE หรือแชร์ออกเป็นรูปภาพสวยๆ</p>
+            <h2 class="section-title" data-en="Share Summary &amp; Invite">แชร์สรุป &amp; ชวนเพื่อน</h2>
+            <p class="section-subtitle" data-en="Export summary as an image, LINE text, or CSV file">ส่งสรุปเป็นรูปภาพ ข้อความ LINE หรือไฟล์ CSV</p>
           </div>
         </div>
 
-        <button type="button" id="btnCopyLineSummary" class="btn btn-line btn-block">
-          <span class="material-symbols-rounded">content_copy</span>
-          <span data-en="Copy summary for LINE">คัดลอกข้อความส่ง LINE</span>
-        </button>
-
-        <div class="export-row-2">
-          <button type="button" id="btnShareImageSummary" class="btn btn-tonal btn-flex">
-            <span class="material-symbols-rounded">image</span>
-            <span data-en="Share image">แชร์เป็นรูปภาพ</span>
-          </button>
-          <button type="button" id="btnShareTextSummary" class="btn btn-outlined btn-flex">
-            <span class="material-symbols-rounded">share</span>
-            <span data-en="Share text">แชร์ข้อความ</span>
-          </button>
-        </div>
-
-        <button type="button" id="btnExportCsv" class="btn btn-outlined btn-block">
-          <span class="material-symbols-rounded">table_view</span>
-          <span data-en="Export CSV (Excel compatible)">ส่งออกไฟล์ CSV (เปิดใน Excel ได้)</span>
+        <button type="button" id="btnOpenExportSheet" class="btn btn-primary btn-block">
+          <span class="material-symbols-rounded">share</span>
+          <span data-en="Share Summary">แชร์สรุปทริป</span>
         </button>
 
         <button type="button" id="btnOpenShareTripSheet" class="btn btn-tonal btn-block">
           <span class="material-symbols-rounded">group_add</span>
           <span id="btnOpenShareTripText" data-en="Share trip for collaboration">แชร์ทริปให้เพื่อนช่วยกรอก</span>
-        </button>
-
-        <button type="button" id="btnBottomSaveCloud" class="btn btn-outlined btn-block">
-          <span class="material-symbols-rounded">cloud_upload</span>
-          <span id="btnBottomSaveCloudText" data-en="Save trip to Cloud">บันทึกทริปขึ้น Cloud</span>
         </button>
 
         <div class="footer-links-row">
@@ -1262,6 +1245,61 @@
     </div>
   </div>
 
+  <!-- 15. Share / Export Summary Sheet -->
+  <div id="sheetExportSummary" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="exportSheetTitle">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-body">
+        <div class="sheet-header">
+          <h3 id="exportSheetTitle" class="sheet-title" data-en="Share Summary">แชร์สรุปทริป</h3>
+          <p class="sheet-subtitle" data-en="Choose how you'd like to share or export">เลือกรูปแบบที่ต้องการแชร์หรือส่งออก</p>
+        </div>
+
+        <div class="export-option-list">
+          <button type="button" id="btnCopyLineSummary" class="export-option-row">
+            <span class="export-option-icon is-line">
+              <span class="material-symbols-rounded">content_copy</span>
+            </span>
+            <span class="export-option-text">
+              <span class="export-option-title" data-en="Copy summary for LINE">คัดลอกข้อความส่ง LINE</span>
+              <span class="export-option-sub" data-en="Formatted and ready to paste into group chat">จัดรูปแบบพร้อมวางในแชทกลุ่มทันที</span>
+            </span>
+          </button>
+
+          <button type="button" id="btnShareImageSummary" class="export-option-row">
+            <span class="export-option-icon is-indigo">
+              <span class="material-symbols-rounded">image</span>
+            </span>
+            <span class="export-option-text">
+              <span class="export-option-title" data-en="Share image">แชร์เป็นรูปภาพ</span>
+              <span class="export-option-sub" data-en="Preview and save a clean summary card">พรีวิวและบันทึกรูปภาพสรุปค่าใช้จ่ายสวยๆ</span>
+            </span>
+          </button>
+
+          <button type="button" id="btnShareTextSummary" class="export-option-row">
+            <span class="export-option-icon is-teal">
+              <span class="material-symbols-rounded">share</span>
+            </span>
+            <span class="export-option-text">
+              <span class="export-option-title" data-en="Share text">แชร์ข้อความ</span>
+              <span class="export-option-sub" data-en="Send the text summary to another app">ส่งข้อความสรุปไปยังแอปอื่นโดยตรง</span>
+            </span>
+          </button>
+
+          <button type="button" id="btnExportCsv" class="export-option-row">
+            <span class="export-option-icon is-amber">
+              <span class="material-symbols-rounded">table_view</span>
+            </span>
+            <span class="export-option-text">
+              <span class="export-option-title" data-en="Export CSV (Excel compatible)">ส่งออกไฟล์ CSV (เปิดใน Excel ได้)</span>
+              <span class="export-option-sub" data-en="Export full expense and balance tables">ดาวน์โหลดตารางรายการและยอดสรุปทั้งหมด</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Hidden file input for Settlement Transfer Slip -->
   <input type="file" id="settlementSlipInput" accept="image/*" class="hidden" />
 
@@ -1275,6 +1313,6 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   <script src="./i18n.js?v=20261223_1"></script>
   <script src="./summary-exporter.js?v=20261223_5"></script>
-  <script src="./app.js?v=20261223_14"></script>
+  <script src="./app.js?v=20261223_15"></script>
 </body>
 </html>
