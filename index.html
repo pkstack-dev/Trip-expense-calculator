@@ -25,7 +25,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261223_5" />
+  <link rel="stylesheet" href="./styles.css?v=20261223_8" />
 </head>
 <body>
   <div class="app-shell">
@@ -206,7 +206,7 @@
       <div class="hero-content">
         <!-- Top Bar -->
         <div class="hero-topbar">
-          <button type="button" id="btnBackToHome" class="hero-icon-btn" title="กลับหน้าแรก" aria-label="กลับหน้าแรก">
+          <button type="button" id="btnBackToHome" class="hero-icon-btn hero-back-btn" title="กลับหน้าแรก" aria-label="กลับหน้าแรก">
             <span class="material-symbols-rounded">arrow_back</span>
           </button>
           <h1 class="brand-title">หารค่าทริป</h1>
@@ -219,17 +219,24 @@
             <span class="material-symbols-rounded" id="themeIcon">dark_mode</span>
           </button>
 
-          <!-- Profile Area -->
+          <!-- Profile Area (matching Home Screen pill) -->
           <div class="profile-container" id="profileContainer">
-            <button type="button" id="btnSignIn" class="pill-signin-btn">
-              <span class="material-symbols-rounded">login</span>
-              <span>เข้าสู่ระบบ</span>
+            <button type="button" id="btnSignIn" class="home-guest-pill">
+              <span class="material-symbols-rounded">person_outline</span>
+              <span>Guest · เข้าสู่ระบบ</span>
             </button>
 
             <div id="userProfileWrap" class="user-profile-wrap hidden">
-              <button type="button" id="btnProfileAvatar" class="profile-avatar-btn" aria-label="โปรไฟล์ผู้ใช้">
-                <img id="userAvatarImg" class="profile-avatar-img hidden" alt="โปรไฟล์" referrerpolicy="no-referrer" />
-                <div id="userAvatarFallback" class="avatar-circle avatar-sm"></div>
+              <button type="button" id="btnProfileAvatar" class="home-cloud-pill" aria-label="โปรไฟล์ผู้ใช้ Cloud">
+                <img id="userAvatarImg" class="home-cloud-avatar hidden" alt="โปรไฟล์" referrerpolicy="no-referrer" />
+                <div id="userAvatarFallback" class="avatar-circle home-cloud-avatar-fallback"></div>
+                <div class="home-cloud-meta">
+                  <span class="home-cloud-title">Cloud</span>
+                  <span class="home-cloud-sub">
+                    <span class="material-symbols-rounded">cloud_done</span>
+                    <span>ซิงค์แล้ว</span>
+                  </span>
+                </div>
               </button>
               <div id="profileDropdown" class="profile-dropdown hidden">
                 <div class="profile-dropdown-info">

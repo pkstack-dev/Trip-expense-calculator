@@ -94,6 +94,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -218,23 +222,24 @@ button:disabled {
 .hero-topbar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
-.brand-badge {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+.brand-badge,
+.hero-back-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.16);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  font-size: 19px;
   flex-shrink: 0;
 }
 
 .brand-title {
-  margin: 0;
+  margin: 0 0 0 2px;
   font-size: 19px;
   font-weight: 700;
   color: #FFFFFF;
@@ -250,6 +255,7 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   transition: background 0.18s ease, transform 0.12s ease;
 }
 
