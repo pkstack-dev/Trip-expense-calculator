@@ -258,6 +258,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  text-decoration: none;
   transition: background 0.18s ease, transform 0.12s ease;
 }
 
