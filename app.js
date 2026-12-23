@@ -29,6 +29,7 @@
   let unsubscribeSharedTrip = null;
   let unsubscribeSharedExpenses = null;
   let sharedTripNameSyncTimer = null;
+  let cloudAutoSyncTimer = null;
   let isJoiningSharedTrip = false;
 
   function initFirebase() {
@@ -1324,11 +1325,37 @@
   // 7. State Mutation & Recalculation
   // ============================================================================
 
-  function recalculateState() {
+  function cancelCloudAutoSync() {
+    if (cloudAutoSyncTimer) {
+      clearTimeout(cloudAutoSyncTimer);
+      cloudAutoSyncTimer = null;
+    }
+  }
+
+  function scheduleCloudAutoSync() {
+    if (!state.currentUser || !db) return;
+    if (isSharedTripActive() || !state.tripId) return;
+    if (state.members.length === 0 && state.expenses.length === 0) return;
+
+    cancelCloudAutoSync();
+    if (dom.qaSaveLabel && !state.isLoadingCloud) {
+      dom.qaSaveLabel.textContent = "กำลังซิงค์...";
+    }
+    cloudAutoSyncTimer = setTimeout(() => {
+      cloudAutoSyncTimer = null;
+      saveTripToCloud({ silent: true });
+    }, 700);
+  }
+
+  function recalculateState(options = {}) {
+    const skipAutoSync = Boolean(options && options.skipAutoSync);
     state.balances = calculateBalances(state.members, state.expenses);
     state.settlements = calculateSettlements(state.balances);
     saveActiveDraft();
     renderAll();
+    if (!skipAutoSync) {
+      scheduleCloudAutoSync();
+    }
   }
 
   function applyTheme() {
@@ -1362,9 +1389,9 @@
         dom.qaSaveLabel.textContent = "ซิงค์สดแล้ว";
         dom.btnBottomSaveCloudText.textContent = "ซิงค์ทริปแชร์อัตโนมัติแล้ว";
       } else {
-        dom.qaSaveLabel.textContent = state.tripId ? "อัปเดต Cloud" : "บันทึก Cloud";
+        dom.qaSaveLabel.textContent = state.tripId ? "ซิงค์อัตโนมัติ" : "บันทึก Cloud";
         dom.btnBottomSaveCloudText.textContent = state.tripId
-          ? "อัปเดตทริปนี้บน Cloud"
+          ? "ซิงค์ทริปอัตโนมัติแล้ว (กดเพื่ออัปเดตทันที)"
           : "บันทึกทริปขึ้น Cloud";
       }
     }
@@ -1419,12 +1446,14 @@
       : "บันทึกทริปขึ้น Cloud";
   }
 
-  async function saveTripToCloud() {
+  async function saveTripToCloud(options = {}) {
+    const silent = Boolean(options && options.silent);
     if (!state.currentUser || !db) {
-      showMessage("กรุณาเข้าสู่ระบบด้วย Google ก่อนบันทึกทริป");
+      if (!silent) showMessage("กรุณาเข้าสู่ระบบด้วย Google ก่อนบันทึกทริป");
       return;
     }
     if (isSharedTripActive()) {
+      if (silent) return;
       if (!canCurrentUserEditSharedTrip()) {
         showMessage("ทริปนี้ถูกปิดรับการแก้ไขชั่วคราว");
         return;
@@ -1444,12 +1473,14 @@
       }
       return;
     }
+    if (silent && !state.tripId) return;
     if (state.members.length === 0 && state.expenses.length === 0) {
-      showMessage("ยังไม่มีข้อมูลเพื่อนหรือค่าใช้จ่ายให้บันทึก");
+      if (!silent) showMessage("ยังไม่มีข้อมูลเพื่อนหรือค่าใช้จ่ายให้บันทึก");
       return;
     }
 
-    setCloudLoading(true);
+    cancelCloudAutoSync();
+    if (!silent) setCloudLoading(true);
     try {
       const finalTripName = (state.tripName || "").trim() || defaultTripName();
       const totalAmount = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
@@ -1504,19 +1535,30 @@
 
       if (state.tripId) {
         await userTripsRef.doc(state.tripId).set(payload, { merge: true });
-        showMessage(`☁️ อัปเดต "${finalTripName}" สำเร็จ!`);
+        if (silent) {
+          if (dom.qaSaveLabel) dom.qaSaveLabel.textContent = "ซิงค์แล้ว";
+        } else {
+          showMessage(`☁️ อัปเดต "${finalTripName}" สำเร็จ!`);
+        }
       } else {
         payload.createdAt = window.firebase.firestore.FieldValue.serverTimestamp();
         const newDoc = await userTripsRef.add(payload);
         state.tripId = newDoc.id;
         saveActiveDraft();
         updateQuickActionCounts();
-        showMessage(`☁️ บันทึก "${finalTripName}" เป็นทริปใหม่เรียบร้อย!`);
+        if (!silent) {
+          showMessage(`☁️ บันทึก "${finalTripName}" เป็นทริปใหม่เรียบร้อย!`);
+        }
       }
     } catch (err) {
-      showMessage(`เกิดข้อผิดพลาดในการบันทึก: ${err.message}`);
+      if (silent) {
+        if (dom.qaSaveLabel) dom.qaSaveLabel.textContent = "ซิงค์ไม่สำเร็จ";
+        console.warn("Cloud auto-sync error:", err);
+      } else {
+        showMessage(`เกิดข้อผิดพลาดในการบันทึก: ${err.message}`);
+      }
     } finally {
-      setCloudLoading(false);
+      if (!silent) setCloudLoading(false);
     }
   }
 
@@ -1675,6 +1717,7 @@
     state.sharedTripId = "";
     state.sharedTripMeta = null;
     if (clearData) {
+      cancelCloudAutoSync();
       state.tripId = "";
       state.tripName = defaultTripName();
       state.members = [];
@@ -1686,7 +1729,7 @@
       if (dom.btnClearExpenseSearch) dom.btnClearExpenseSearch.classList.add("hidden");
       dom.tripNameInput.value = state.tripName;
     }
-    recalculateState();
+    recalculateState({ skipAutoSync: true });
   }
 
   function attachSharedTripListeners(tripId) {
@@ -3081,6 +3124,8 @@
       syncSharedTripMetaFields({ settlementStatus: updatedStatus }).catch((err) => {
         showMessage(`ซิงค์สถานะการโอนไม่สำเร็จ: ${err.message}`);
       });
+    } else {
+      scheduleCloudAutoSync();
     }
     showMessage(nextPaid ? "✅ ทำเครื่องหมายว่าโอนแล้ว" : "เปลี่ยนเป็นยังไม่โอนแล้ว");
   }
@@ -4537,10 +4582,11 @@
           state.members = trip.members;
           state.settlementStatus = trip.settlementStatus || {};
           dom.tripNameInput.value = state.tripName;
-          recalculateState();
+          recalculateState({ skipAutoSync: true });
           attachSharedTripListeners(trip.id);
           showMessage(`🤝 เปิดทริปแชร์ "${trip.tripName}" แบบเรียลไทม์แล้ว`);
         } else {
+          cancelCloudAutoSync();
           detachSharedTripListeners();
           state.sharedTripId = "";
           state.sharedTripMeta = null;
@@ -4550,7 +4596,7 @@
           state.expenses = trip.expenses;
           state.settlementStatus = trip.settlementStatus || {};
           dom.tripNameInput.value = state.tripName;
-          recalculateState();
+          recalculateState({ skipAutoSync: true });
           showMessage(`📥 โหลดข้อมูล "${trip.tripName}" เพื่อแก้ไขเรียบร้อย`);
         }
       });
@@ -4794,6 +4840,7 @@
       if (!auth) return;
       try {
         await auth.signOut();
+        cancelCloudAutoSync();
         detachSharedTripListeners();
         state.currentUser = null;
         state.cloudTrips = [];
@@ -4825,6 +4872,7 @@
       state.tripName = dom.tripNameInput.value;
       saveActiveDraft();
       scheduleSharedTripNameSync();
+      scheduleCloudAutoSync();
     });
 
     dom.btnSetToday.addEventListener("click", () => {
@@ -4832,6 +4880,7 @@
       dom.tripNameInput.value = state.tripName;
       saveActiveDraft();
       scheduleSharedTripNameSync();
+      scheduleCloudAutoSync();
     });
 
     // Quick Actions
@@ -4847,6 +4896,7 @@
       dom.dialogNewTripConfirm.classList.add("hidden");
     });
     dom.btnConfirmNewTrip.addEventListener("click", () => {
+      cancelCloudAutoSync();
       detachSharedTripListeners();
       state.tripId = "";
       state.sharedTripId = "";
@@ -4861,7 +4911,7 @@
       if (dom.btnClearExpenseSearch) dom.btnClearExpenseSearch.classList.add("hidden");
       dom.tripNameInput.value = state.tripName;
       dom.dialogNewTripConfirm.classList.add("hidden");
-      recalculateState();
+      recalculateState({ skipAutoSync: true });
       showMessage("ล้างข้อมูลปัจจุบันเรียบร้อยแล้ว");
     });
 
@@ -5166,6 +5216,8 @@
             syncSharedTripMetaFields({ settlementStatus: updatedStatus }).catch((err) => {
               showMessage(`ซิงค์สลิปการโอนไม่สำเร็จ: ${err.message}`);
             });
+          } else {
+            scheduleCloudAutoSync();
           }
           showMessage("✅ แนบสลิปและทำเครื่องหมายโอนแล้วเรียบร้อย!");
         } catch (_) {
@@ -5421,7 +5473,7 @@
     applyTheme();
     initCategoryPresets();
     setupEvents();
-    recalculateState();
+    recalculateState({ skipAutoSync: true });
     renderProfileHeader();
     if (state.pendingJoin) {
       showJoinSharedTripDialog("signin");
