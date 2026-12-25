@@ -7,11 +7,22 @@
   <meta name="description" content="คู่มือวิธีใช้งานเว็บแอปหารค่าใช้จ่ายทริป ขั้นตอนการเพิ่มเพื่อน จดบิล รูปแบบการหาร QR พร้อมเพย์ แชร์ทริป และส่งออกสรุป" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://pkstack-dev.github.io/Trip-expense-calculator/guide.html" />
+  <meta property="og:title" content="วิธีใช้งาน — หารค่าใช้จ่ายทริป (Trip Expense Calculator)" />
+  <meta property="og:description" content="คู่มือขั้นตอนการเพิ่มเพื่อน จดบิล รูปแบบการหาร QR พร้อมเพย์ แชร์ทริป และส่งออกสรุป" />
+  <meta property="og:image" content="https://pkstack-dev.github.io/Trip-expense-calculator/assets/og-preview.png" />
+  <meta property="og:locale" content="th_TH" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="วิธีใช้งาน — หารค่าใช้จ่ายทริป" />
+  <meta name="twitter:description" content="คู่มือการใช้งานเว็บแอปหารค่าใช้จ่ายทริปฉบับครบจบในหน้าเดียว" />
+  <meta name="twitter:image" content="https://pkstack-dev.github.io/Trip-expense-calculator/assets/og-preview.png" />
   <title data-en="User Guide — Trip Expense Calculator">วิธีใช้งาน — หารค่าใช้จ่ายทริป</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="apple-touch-icon" href="./assets/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./assets/icon-192.png" />
 
   <!-- Fonts & Material Symbols -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -34,7 +45,7 @@
     })();
   </script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261224_1" />
+  <link rel="stylesheet" href="./styles.css?v=20261225_1" />
 </head>
 <body>
   <div class="app-shell guide-shell">
@@ -464,6 +475,13 @@
         });
       }
     })();
+  </script>
+  <script>
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js").catch(function () {});
+      });
+    }
   </script>
 </body>
 </html>

@@ -85,6 +85,7 @@
 
           unsubscribeHistory = historyRef
             .orderBy("createdAt", "desc")
+            .limit(CLOUD_TRIPS_PAGE_SIZE)
             .onSnapshot(
               (snapshot) => {
                 const loaded = [];
@@ -93,6 +94,11 @@
                   loaded.push(normalizeCloudTripDoc(docSnap.id, data));
                 });
                 state.cloudTrips = loaded;
+                if (state.olderCloudTrips.length === 0) {
+                  state.hasMoreCloudTrips = snapshot.docs.length >= CLOUD_TRIPS_PAGE_SIZE;
+                  state.lastCloudTripDoc =
+                    snapshot.docs.length > 0 ? snapshot.docs[snapshot.docs.length - 1] : null;
+                }
                 updateQuickActionCounts();
                 if (!dom.sheetCloudTrips.classList.contains("hidden")) {
                   renderCloudTripsList();
@@ -220,6 +226,9 @@
         } else {
           detachSharedTripListeners();
           state.cloudTrips = [];
+          state.olderCloudTrips = [];
+          state.lastCloudTripDoc = null;
+          state.hasMoreCloudTrips = false;
           state.sharedTrips = [];
           state.sharedTripMeta = null;
           state.friendBook = loadLocalFriendBook();
@@ -531,64 +540,14 @@
       }));
   }
 
-  function settlementKeyFor(fromId, toId) {
-    return `${fromId}__${toId}`;
-  }
-
-  // EMVCo Thai PromptPay QR payload generator + CRC16-CCITT
-  function formatEmvTlv(id, value) {
-    const str = String(value);
-    return `${id}${String(str.length).padStart(2, "0")}${str}`;
-  }
-
-  function crc16Ccitt(payload) {
-    let crc = 0xffff;
-    for (let i = 0; i < payload.length; i++) {
-      crc ^= payload.charCodeAt(i) << 8;
-      for (let j = 0; j < 8; j++) {
-        if ((crc & 0x8000) !== 0) {
-          crc = ((crc << 1) ^ 0x1021) & 0xffff;
-        } else {
-          crc = (crc << 1) & 0xffff;
-        }
-      }
-    }
-    return crc.toString(16).toUpperCase().padStart(4, "0");
-  }
-
-  function buildPromptPayPayload(rawTarget, amount = 0) {
-    const digits = String(rawTarget || "").replace(/\D/g, "");
-    let subId = "";
-    let formattedTarget = "";
-    if (digits.length === 10 && digits.startsWith("0")) {
-      subId = "01";
-      formattedTarget = `0066${digits.slice(1)}`;
-    } else if (digits.length === 13) {
-      subId = "02";
-      formattedTarget = digits;
-    } else if (digits.length === 15) {
-      subId = "03";
-      formattedTarget = digits;
-    } else {
-      return "";
-    }
-
-    const numAmt = Number(amount) || 0;
-    const merchantInfo =
-      formatEmvTlv("00", "A000000677010111") + formatEmvTlv(subId, formattedTarget);
-
-    let payload = "";
-    payload += formatEmvTlv("00", "01");
-    payload += formatEmvTlv("01", numAmt > 0 ? "12" : "11");
-    payload += formatEmvTlv("29", merchantInfo);
-    payload += formatEmvTlv("53", "764"); // THB
-    if (numAmt > 0) {
-      payload += formatEmvTlv("54", numAmt.toFixed(2));
-    }
-    payload += formatEmvTlv("58", "TH");
-    payload += "6304";
-    return payload + crc16Ccitt(payload);
-  }
+  const {
+    settlementKeyFor,
+    formatEmvTlv,
+    crc16Ccitt,
+    buildPromptPayPayload,
+    calculateBalances,
+    calculateSettlements
+  } = window.TripCalc || {};
 
   // ============================================================================
   // 3. TripCalculator Engine (TripCalculator.kt)
@@ -643,123 +602,6 @@
     const [y, m, d] = isoStr.split("-").map(Number);
     if (!y || !m || !d) return Date.now();
     return new Date(y, m - 1, d, 12, 0, 0).getTime();
-  }
-
-  function calculateBalances(members, expenses) {
-    if (!members || members.length === 0) return [];
-
-    const paidMap = new Map(members.map((m) => [m.id, 0]));
-    const costMap = new Map(members.map((m) => [m.id, 0]));
-    const memberById = new Map(members.map((m) => [m.id, m]));
-
-    for (const exp of expenses) {
-      if (paidMap.has(exp.payerId)) {
-        paidMap.set(exp.payerId, (paidMap.get(exp.payerId) || 0) + Number(exp.amount || 0));
-      }
-
-      const validParticipants = (exp.participantIds || [])
-        .map((id) => memberById.get(id))
-        .filter(Boolean);
-
-      if (validParticipants.length === 0) continue;
-
-      const expAmount = Number(exp.amount || 0);
-      const splitMode =
-        exp.splitMode === "exact" || exp.splitMode === "shares" ? exp.splitMode : "headcount";
-      const splitValues =
-        exp.splitValues && typeof exp.splitValues === "object" ? exp.splitValues : {};
-
-      if (splitMode === "exact") {
-        const assignedTotal = validParticipants.reduce(
-          (sum, p) => sum + Math.max(0, Number(splitValues[p.id]) || 0),
-          0
-        );
-        if (assignedTotal > 0) {
-          for (const participant of validParticipants) {
-            const share = Math.max(0, Number(splitValues[participant.id]) || 0);
-            costMap.set(participant.id, (costMap.get(participant.id) || 0) + share);
-          }
-          continue;
-        }
-      }
-
-      if (splitMode === "shares") {
-        const totalShares = validParticipants.reduce(
-          (sum, p) => sum + Math.max(0, Number(splitValues[p.id]) || 0),
-          0
-        );
-        if (totalShares > 0) {
-          for (const participant of validParticipants) {
-            const w = Math.max(0, Number(splitValues[participant.id]) || 0);
-            const share = expAmount * (w / totalShares);
-            costMap.set(participant.id, (costMap.get(participant.id) || 0) + share);
-          }
-          continue;
-        }
-      }
-
-      const totalWeight = validParticipants.reduce(
-        (sum, p) => sum + Math.max(1, Number(p.headcount) || 1),
-        0
-      );
-
-      if (totalWeight > 0) {
-        for (const participant of validParticipants) {
-          const weight = Math.max(1, Number(participant.headcount) || 1);
-          const share = expAmount * (weight / totalWeight);
-          costMap.set(participant.id, (costMap.get(participant.id) || 0) + share);
-        }
-      }
-    }
-
-    return members.map((member) => {
-      const totalPaid = paidMap.get(member.id) || 0;
-      const actualCost = costMap.get(member.id) || 0;
-      return {
-        member,
-        totalPaid,
-        actualCost,
-        netBalance: totalPaid - actualCost
-      };
-    });
-  }
-
-  function calculateSettlements(balances) {
-    const debtors = balances
-      .filter((b) => b.netBalance < -0.01)
-      .map((b) => ({ member: b.member, amount: Math.abs(b.netBalance) }))
-      .sort((a, b) => b.amount - a.amount);
-
-    const creditors = balances
-      .filter((b) => b.netBalance > 0.01)
-      .map((b) => ({ member: b.member, amount: b.netBalance }))
-      .sort((a, b) => b.amount - a.amount);
-
-    const transfers = [];
-    let i = 0;
-    let j = 0;
-
-    while (i < debtors.length && j < creditors.length) {
-      const debtor = debtors[i];
-      const creditor = creditors[j];
-      const transferAmount = Math.min(debtor.amount, creditor.amount);
-
-      if (transferAmount > 0.01) {
-        transfers.push({
-          fromMember: debtor.member,
-          toMember: creditor.member,
-          amount: transferAmount
-        });
-      }
-
-      debtor.amount -= transferAmount;
-      creditor.amount -= transferAmount;
-
-      if (debtor.amount < 0.01) i++;
-      if (creditor.amount < 0.01) j++;
-    }
-
-    return transfers;
   }
 
   function generateLineSummary(tripName, members, expenses, balances, settlements) {
@@ -974,6 +816,9 @@
     isDarkMode: loadDarkModePref(),
     currentUser: null,
     cloudTrips: [],
+    olderCloudTrips: [],
+    lastCloudTripDoc: null,
+    hasMoreCloudTrips: false,
     sharedTrips: [],
     pendingJoin: parseJoinParamsFromUrl(),
     isLoadingCloud: false,
@@ -1281,6 +1126,7 @@
     cloudTripsLoading: document.getElementById("cloudTripsLoading"),
     cloudTripsEmpty: document.getElementById("cloudTripsEmpty"),
     cloudTripsList: document.getElementById("cloudTripsList"),
+    btnLoadMoreCloudTrips: document.getElementById("btnLoadMoreCloudTrips"),
 
     // Receipt & Confirm Dialogs
     dialogReceiptPreview: document.getElementById("dialogReceiptPreview"),
@@ -1887,6 +1733,19 @@
     }
   }
 
+  const CLOUD_TRIPS_PAGE_SIZE = 25;
+
+  function getAllLoadedCloudTrips() {
+    const map = new Map();
+    for (const t of state.olderCloudTrips) {
+      map.set(t.id, t);
+    }
+    for (const t of state.cloudTrips) {
+      map.set(t.id, t);
+    }
+    return Array.from(map.values());
+  }
+
   async function loadCloudTrips() {
     if (!state.currentUser || !db) {
       showMessage(tr("กรุณาเข้าสู่ระบบด้วย Google ก่อนดูประวัติ", "Please sign in with Google to view history."));
@@ -1907,6 +1766,7 @@
         .doc(state.currentUser.uid)
         .collection("trips")
         .orderBy("createdAt", "desc")
+        .limit(CLOUD_TRIPS_PAGE_SIZE)
         .get();
 
       const loaded = [];
@@ -1914,11 +1774,45 @@
         loaded.push(normalizeCloudTripDoc(docSnap.id, docSnap.data() || {}));
       });
       state.cloudTrips = loaded;
+      state.olderCloudTrips = [];
+      state.hasMoreCloudTrips = snap.docs.length >= CLOUD_TRIPS_PAGE_SIZE;
+      state.lastCloudTripDoc = snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
       updateQuickActionCounts();
       renderCloudTripsList();
     } catch (err) {
       dom.cloudTripsLoading.classList.add("hidden");
       showMessage(tr(`โหลดประวัติไม่สำเร็จ: ${err.message}`, `Failed to load history: ${err.message}`));
+    }
+  }
+
+  async function loadMoreCloudTrips() {
+    if (!state.currentUser || !db || !state.lastCloudTripDoc || !state.hasMoreCloudTrips) return;
+    if (dom.btnLoadMoreCloudTrips) dom.btnLoadMoreCloudTrips.disabled = true;
+    try {
+      const snap = await db
+        .collection("users")
+        .doc(state.currentUser.uid)
+        .collection("trips")
+        .orderBy("createdAt", "desc")
+        .startAfter(state.lastCloudTripDoc)
+        .limit(CLOUD_TRIPS_PAGE_SIZE)
+        .get();
+
+      const existingIds = new Set(getAllLoadedCloudTrips().map((t) => t.id));
+      const added = [];
+      snap.forEach((docSnap) => {
+        if (!existingIds.has(docSnap.id)) {
+          added.push(normalizeCloudTripDoc(docSnap.id, docSnap.data() || {}));
+        }
+      });
+      state.olderCloudTrips = [...state.olderCloudTrips, ...added];
+      state.hasMoreCloudTrips = snap.docs.length >= CLOUD_TRIPS_PAGE_SIZE;
+      state.lastCloudTripDoc = snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : state.lastCloudTripDoc;
+      renderCloudTripsList();
+    } catch (err) {
+      showMessage(tr(`โหลดทริปเก่าไม่สำเร็จ: ${err.message}`, `Failed to load older trips: ${err.message}`));
+    } finally {
+      if (dom.btnLoadMoreCloudTrips) dom.btnLoadMoreCloudTrips.disabled = false;
     }
   }
 
@@ -1934,6 +1828,7 @@
         .delete();
 
       state.cloudTrips = state.cloudTrips.filter((t) => t.id !== tripId);
+      state.olderCloudTrips = state.olderCloudTrips.filter((t) => t.id !== tripId);
       if (state.tripId === tripId) {
         state.tripId = "";
         saveActiveDraft();
@@ -4176,10 +4071,13 @@
         const ppBtn = document.createElement("button");
         ppBtn.type = "button";
         ppBtn.className = "promptpay-copy-chip";
-        ppBtn.innerHTML = `
-          <span>${tr("พร้อมเพย์", "PromptPay")} ${formatPromptPay(rawPp)}</span>
-          <span class="material-symbols-rounded">content_copy</span>
-        `;
+        const ppText = document.createElement("span");
+        ppText.textContent = `${tr("พร้อมเพย์", "PromptPay")} ${formatPromptPay(rawPp)}`;
+        const ppIcon = document.createElement("span");
+        ppIcon.className = "material-symbols-rounded";
+        ppIcon.textContent = "content_copy";
+        ppBtn.appendChild(ppText);
+        ppBtn.appendChild(ppIcon);
         ppBtn.addEventListener("click", () => {
           copyTextToClipboard(
             rawPp,
@@ -4326,7 +4224,13 @@
         const gBtn = document.createElement("button");
         gBtn.type = "button";
         gBtn.className = "group-chip is-pull";
-        gBtn.innerHTML = `<span class="material-symbols-rounded">group_add</span><span>${group.name} (${availCount})</span>`;
+        const gIcon = document.createElement("span");
+        gIcon.className = "material-symbols-rounded";
+        gIcon.textContent = "group_add";
+        const gLabel = document.createElement("span");
+        gLabel.textContent = `${group.name} (${availCount})`;
+        gBtn.appendChild(gIcon);
+        gBtn.appendChild(gLabel);
         gBtn.addEventListener("click", () => addFriendGroupToTrip(group));
         dom.addMemberGroupChips.appendChild(gBtn);
       });
@@ -5606,10 +5510,13 @@
 
   function renderCloudTripsList() {
     dom.cloudTripsLoading.classList.add("hidden");
-    const combined = [...state.sharedTrips, ...state.cloudTrips];
+    const combined = [...state.sharedTrips, ...getAllLoadedCloudTrips()];
     const isEmpty = combined.length === 0;
     dom.cloudTripsEmpty.classList.toggle("hidden", !isEmpty);
     dom.cloudTripsList.classList.toggle("hidden", isEmpty);
+    if (dom.btnLoadMoreCloudTrips) {
+      dom.btnLoadMoreCloudTrips.classList.toggle("hidden", !state.hasMoreCloudTrips || isEmpty);
+    }
 
     if (isEmpty) return;
 
@@ -6095,6 +6002,10 @@
       if (dom.homeProfileDropdown) dom.homeProfileDropdown.classList.add("hidden");
     });
 
+    if (dom.btnLoadMoreCloudTrips) {
+      dom.btnLoadMoreCloudTrips.addEventListener("click", loadMoreCloudTrips);
+    }
+
     dom.btnSignOut.addEventListener("click", async () => {
       if (!auth) return;
       try {
@@ -6103,6 +6014,9 @@
         detachSharedTripListeners();
         state.currentUser = null;
         state.cloudTrips = [];
+        state.olderCloudTrips = [];
+        state.lastCloudTripDoc = null;
+        state.hasMoreCloudTrips = false;
         state.sharedTrips = [];
         state.sharedTripMeta = null;
         renderProfileHeader();
@@ -6254,7 +6168,13 @@
         const gBtn = document.createElement("button");
         gBtn.type = "button";
         gBtn.className = "group-chip is-pull";
-        gBtn.innerHTML = `<span class="material-symbols-rounded">group_add</span><span>${group.name} (${count})</span>`;
+        const gIcon = document.createElement("span");
+        gIcon.className = "material-symbols-rounded";
+        gIcon.textContent = "group_add";
+        const gLabel = document.createElement("span");
+        gLabel.textContent = `${group.name} (${count})`;
+        gBtn.appendChild(gIcon);
+        gBtn.appendChild(gLabel);
         gBtn.addEventListener("click", () => {
           addFriendGroupToTrip(group);
           dom.sheetPullFriends.classList.add("hidden");
