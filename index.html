@@ -24,7 +24,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./assets/icon-192.png" />
 
-  <!-- Prevent Dark Mode flash (FOUC) before CSS/JS load -->
+  <!-- Prevent Dark Mode & Auth Pill flash (FOUC) before CSS/JS load -->
   <script>
     (function () {
       try {
@@ -35,6 +35,14 @@
           document.documentElement.setAttribute("data-theme", "dark");
           var meta = document.getElementById("metaThemeColor");
           if (meta) meta.setAttribute("content", "#131B29");
+        }
+        var rawAuth = localStorage.getItem("trip_auth_hint");
+        if (rawAuth) {
+          var hint = JSON.parse(rawAuth);
+          if (hint && hint.signedIn) {
+            window.__tripAuthHint = hint;
+            document.documentElement.setAttribute("data-auth-hint", "cloud");
+          }
         }
       } catch (e) {}
     })();
@@ -52,7 +60,7 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261225_1" />
+  <link rel="stylesheet" href="./styles.css?v=20261225_2" />
 </head>
 <body>
   <div class="app-shell">
@@ -1345,7 +1353,7 @@
   <script defer src="./i18n.js?v=20261223_1"></script>
   <script defer src="./calculator.js?v=20261225_1"></script>
   <script defer src="./summary-exporter.js?v=20261223_5"></script>
-  <script defer src="./app.js?v=20261225_1"></script>
+  <script defer src="./app.js?v=20261225_2"></script>
   <script>
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       window.addEventListener("load", function () {

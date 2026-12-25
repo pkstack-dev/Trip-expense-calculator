@@ -61,7 +61,13 @@
       storage = window.firebase.storage ? window.firebase.storage() : null;
 
       auth.onAuthStateChanged((currentUser) => {
+        state.authResolved = true;
         state.currentUser = currentUser;
+        if (currentUser) {
+          saveAuthHint(currentUser);
+        } else {
+          clearAuthHint();
+        }
         renderProfileHeader();
 
         if (unsubscribeHistory) {
@@ -667,8 +673,47 @@
     FRIEND_GROUPS: "trip_friend_groups",
     THEME: "trip_theme",
     DARK_MODE_ALT: "trip_expense_dark_mode",
+    AUTH_HINT: "trip_auth_hint",
     ACTIVE_DRAFT: "trip_expense_active_draft"
   };
+
+  function loadAuthHint() {
+    try {
+      if (window.__tripAuthHint && window.__tripAuthHint.signedIn) {
+        return window.__tripAuthHint;
+      }
+      const raw = localStorage.getItem(STORAGE_KEYS.AUTH_HINT);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.signedIn ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveAuthHint(user) {
+    if (!user) return;
+    const hint = {
+      signedIn: true,
+      displayName: user.displayName || "",
+      email: user.email || "",
+      photoURL: user.photoURL || ""
+    };
+    state.authHint = hint;
+    try {
+      localStorage.setItem(STORAGE_KEYS.AUTH_HINT, JSON.stringify(hint));
+      document.documentElement.setAttribute("data-auth-hint", "cloud");
+    } catch (_) {}
+  }
+
+  function clearAuthHint() {
+    state.authHint = null;
+    window.__tripAuthHint = null;
+    try {
+      localStorage.removeItem(STORAGE_KEYS.AUTH_HINT);
+      document.documentElement.removeAttribute("data-auth-hint");
+    } catch (_) {}
+  }
 
   function loadLocalFriendBook() {
     try {
@@ -815,6 +860,8 @@
     expenseFilter: "all",
     isDarkMode: loadDarkModePref(),
     currentUser: null,
+    authResolved: false,
+    authHint: loadAuthHint(),
     cloudTrips: [],
     olderCloudTrips: [],
     lastCloudTripDoc: null,
@@ -2988,11 +3035,12 @@
       latestSource = { type: "cloud", trip: latestCloud };
     }
 
-    // Greeting
-    if (user) {
+    // Greeting (use cached auth hint before Firebase resolves to avoid Guest flash)
+    const greetingUser = user || (!state.authResolved ? state.authHint : null);
+    if (greetingUser) {
       const firstName =
-        (user.displayName || "").trim().split(/\s+/)[0] ||
-        (user.email || "").split("@")[0] ||
+        (greetingUser.displayName || "").trim().split(/\s+/)[0] ||
+        (greetingUser.email || "").split("@")[0] ||
         tr("ผู้ใช้", "User");
       dom.homeGreetingTitle.textContent = tr(`สวัสดี, ${firstName} 👋`, `Hi, ${firstName} 👋`);
       dom.homeGreetingSub.textContent = tr(
@@ -3388,7 +3436,7 @@
   }
 
   function renderProfileHeader() {
-    const user = state.currentUser;
+    const user = state.currentUser || (!state.authResolved ? state.authHint : null);
     if (!user) {
       dom.btnSignIn.classList.remove("hidden");
       dom.userProfileWrap.classList.add("hidden");
@@ -6010,6 +6058,7 @@
       if (!auth) return;
       try {
         await auth.signOut();
+        clearAuthHint();
         cancelCloudAutoSync();
         detachSharedTripListeners();
         state.currentUser = null;
