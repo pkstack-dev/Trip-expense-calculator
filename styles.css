@@ -3098,6 +3098,22 @@ body.is-readonly .main-content {
   gap: 8px;
 }
 
+.custom-split-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.custom-split-actions .btn-text-sm.is-clear {
+  color: var(--error, #dc2626);
+}
+
+.custom-split-actions .btn-text-sm:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
 .custom-split-help {
   font-size: 11.5px;
   color: var(--on-surface-variant);

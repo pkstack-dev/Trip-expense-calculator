@@ -1222,6 +1222,7 @@
     expenseParticipantChips: document.getElementById("expenseParticipantChips"),
     expenseCustomSplitBox: document.getElementById("expenseCustomSplitBox"),
     customSplitHelpText: document.getElementById("customSplitHelpText"),
+    btnClearCustomSplit: document.getElementById("btnClearCustomSplit"),
     btnSplitEvenly: document.getElementById("btnSplitEvenly"),
     customSplitInputsList: document.getElementById("customSplitInputsList"),
     customSplitSummary: document.getElementById("customSplitSummary"),
@@ -5440,6 +5441,36 @@
         }
       });
     }
+    updateCustomSplitClearButtonState();
+  }
+
+  function hasAnyCustomSplitValue() {
+    const mode = state.expenseFormSplitMode;
+    const ids = Array.from(state.expenseFormParticipants);
+    const activeMap = mode === "exact" ? state.expenseFormExactValues : state.expenseFormShareValues;
+    return ids.some((id) => {
+      const v = activeMap[id];
+      return v !== undefined && v !== null && String(v).trim() !== "";
+    });
+  }
+
+  function updateCustomSplitClearButtonState() {
+    if (!dom.btnClearCustomSplit) return;
+    const isReadOnly = getExpenseFormReadOnlyFlag();
+    dom.btnClearCustomSplit.classList.toggle("hidden", isReadOnly);
+    dom.btnClearCustomSplit.disabled = isReadOnly || !hasAnyCustomSplitValue();
+  }
+
+  function clearCustomSplitValues() {
+    if (getExpenseFormReadOnlyFlag()) return;
+    const mode = state.expenseFormSplitMode;
+    if (mode === "exact") {
+      state.expenseFormExactValues = {};
+    } else if (mode === "shares") {
+      state.expenseFormShareValues = {};
+    }
+    renderCustomSplitSection();
+    validateExpenseSheetForm();
   }
 
   function distributeEvenlyInCustomSplit() {
@@ -5488,6 +5519,7 @@
       mode === "exact"
         ? tr("แบ่งเท่าๆ กัน", "Split evenly")
         : tr("ใช้ค่าเริ่มต้น", "Reset defaults");
+    updateCustomSplitClearButtonState();
     dom.customSplitInputsList.innerHTML = "";
 
     const billAmt = parseFloat(dom.expenseAmountInput.value) || 0;
@@ -7445,6 +7477,9 @@
           validateExpenseSheetForm();
         });
       });
+    }
+    if (dom.btnClearCustomSplit) {
+      dom.btnClearCustomSplit.addEventListener("click", clearCustomSplitValues);
     }
     if (dom.btnSplitEvenly) {
       dom.btnSplitEvenly.addEventListener("click", distributeEvenlyInCustomSplit);

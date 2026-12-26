@@ -61,7 +61,7 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261226_4" />
+  <link rel="stylesheet" href="./styles.css?v=20261226_5" />
 </head>
 <body>
   <div class="app-shell">
@@ -851,7 +851,10 @@
           <div id="expenseCustomSplitBox" class="custom-split-box hidden">
             <div class="custom-split-header">
               <span id="customSplitHelpText" class="custom-split-help" data-en="Enter each person's exact amount to match the bill total">กรอกยอดเงินของแต่ละคนให้ครบยอดรวมบิล</span>
-              <button type="button" id="btnSplitEvenly" class="btn-text-sm" data-en="Split evenly">แบ่งเท่าๆ กัน</button>
+              <div class="custom-split-actions">
+                <button type="button" id="btnClearCustomSplit" class="btn-text-sm is-clear" data-en="Clear">ล้าง</button>
+                <button type="button" id="btnSplitEvenly" class="btn-text-sm" data-en="Split evenly">แบ่งเท่าๆ กัน</button>
+              </div>
             </div>
             <div id="customSplitInputsList" class="custom-split-list"></div>
             <div id="customSplitSummary" class="custom-split-summary"></div>
@@ -1415,7 +1418,7 @@
   <script defer src="./i18n.js?v=20261223_1"></script>
   <script defer src="./calculator.js?v=20261225_1"></script>
   <script defer src="./summary-exporter.js?v=20261226_2"></script>
-  <script defer src="./app.js?v=20261226_6"></script>
+  <script defer src="./app.js?v=20261226_7"></script>
   <script>
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       window.addEventListener("load", function () {
