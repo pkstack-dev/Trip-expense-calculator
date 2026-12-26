@@ -61,7 +61,7 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261226_9" />
+  <link rel="stylesheet" href="./styles.css?v=20261226_12" />
 </head>
 <body>
   <div class="app-shell">
@@ -100,8 +100,8 @@
                   <div class="home-cloud-meta">
                     <span class="home-cloud-title">Cloud</span>
                     <span class="home-cloud-sub">
-                      <span class="material-symbols-rounded">cloud_done</span>
-                      <span data-en="Synced">ซิงค์แล้ว</span>
+                      <span class="material-symbols-rounded" id="homeCloudStatusIcon">cloud_done</span>
+                      <span id="homeCloudStatusText" data-en="Synced">ซิงค์แล้ว</span>
                     </span>
                   </div>
                 </button>
@@ -967,6 +967,9 @@
             <span class="field-label" data-en="Search">ค้นหา</span>
             <input type="text" id="friendBookSearch" placeholder="ชื่อ หรือ เบอร์พร้อมเพย์..." data-en-placeholder="Name or PromptPay..." autocomplete="off" />
           </div>
+          <button type="button" id="btnClearFriendBookSearch" class="field-clear-btn hidden" title="ล้างคำค้น" aria-label="ล้างคำค้น" data-en-title="Clear search" data-en-aria="Clear search">
+            <span class="material-symbols-rounded">close</span>
+          </button>
         </label>
 
         <div id="friendBookGroupChips" class="group-chips-scroll"></div>
@@ -1007,7 +1010,10 @@
               <input type="tel" id="friendBookNewPromptPay" placeholder="เบอร์/เลขบัตร" data-en-placeholder="Phone / ID" autocomplete="off" />
             </div>
           </label>
-          <button type="button" id="btnAddFriendToBook" class="icon-filled-btn" disabled aria-label="เพิ่มลงสมุดเพื่อน" data-en-aria="Add to Friend Book">
+          <button type="button" id="btnCancelEditBookFriend" class="icon-outlined-btn hidden" title="ยกเลิกการแก้ไข" aria-label="ยกเลิกการแก้ไข" data-en-title="Cancel edit" data-en-aria="Cancel edit">
+            <span class="material-symbols-rounded">close</span>
+          </button>
+          <button type="button" id="btnAddFriendToBook" class="icon-filled-btn" disabled title="เพิ่มลงสมุดเพื่อน" aria-label="เพิ่มลงสมุดเพื่อน" data-en-title="Add to Friend Book" data-en-aria="Add to Friend Book">
             <span class="material-symbols-rounded" id="btnAddFriendToBookIcon">add</span>
           </button>
         </div>
@@ -1273,6 +1279,24 @@
     </div>
   </div>
 
+  <!-- 11c. Reusable In-App Prompt Dialog (replaces browser window.prompt) -->
+  <div id="dialogAppPrompt" class="modal-backdrop modal-backdrop-top hidden" role="dialog" aria-modal="true" aria-labelledby="appPromptTitle">
+    <div class="alert-dialog">
+      <h3 id="appPromptTitle" class="dialog-title" data-en="Enter value">กรอกข้อมูล</h3>
+      <p id="appPromptText" class="dialog-text"></p>
+      <label class="app-textfield" style="margin-top: 4px;">
+        <div class="field-inner">
+          <span class="field-label" id="appPromptFieldLabel" data-en="Name">ชื่อ</span>
+          <input type="text" id="appPromptInput" autocomplete="off" />
+        </div>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" id="btnCancelAppPrompt" class="btn-text" data-en="Cancel">ยกเลิก</button>
+        <button type="button" id="btnOkAppPrompt" class="btn btn-primary" data-en="Save">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 12. PromptPay QR Dialog -->
   <div id="dialogPromptPayQr" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ppQrTitle">
     <div class="alert-dialog pp-qr-dialog">
@@ -1437,7 +1461,7 @@
   <script defer src="./i18n.js?v=20261226_1"></script>
   <script defer src="./calculator.js?v=20261225_1"></script>
   <script defer src="./summary-exporter.js?v=20261226_2"></script>
-  <script defer src="./app.js?v=20261226_10"></script>
+  <script defer src="./app.js?v=20261226_12"></script>
   <script>
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       window.addEventListener("load", function () {
