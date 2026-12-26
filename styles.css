@@ -1601,6 +1601,10 @@ html[data-auth-hint="cloud"] #userProfileWrap {
   padding: 20px;
 }
 
+.modal-backdrop-top {
+  z-index: 120;
+}
+
 .bottom-sheet {
   width: 100%;
   max-width: 560px;

@@ -1349,6 +1349,13 @@
     btnCancelDeleteExp: document.getElementById("btnCancelDeleteExp"),
     btnConfirmDeleteExp: document.getElementById("btnConfirmDeleteExp"),
 
+    // Reusable In-App Confirm Dialog
+    dialogAppConfirm: document.getElementById("dialogAppConfirm"),
+    appConfirmTitle: document.getElementById("appConfirmTitle"),
+    appConfirmText: document.getElementById("appConfirmText"),
+    btnCancelAppConfirm: document.getElementById("btnCancelAppConfirm"),
+    btnOkAppConfirm: document.getElementById("btnOkAppConfirm"),
+
     // PromptPay QR Dialog
     dialogPromptPayQr: document.getElementById("dialogPromptPayQr"),
     ppQrReceiverName: document.getElementById("ppQrReceiverName"),
@@ -1373,6 +1380,44 @@
 
   let snackbarTimer = null;
   let snackbarActionHandler = null;
+  let appConfirmResolver = null;
+
+  function resolveAppConfirm(result) {
+    if (dom.dialogAppConfirm) {
+      dom.dialogAppConfirm.classList.add("hidden");
+    }
+    const resolve = appConfirmResolver;
+    appConfirmResolver = null;
+    if (typeof resolve === "function") {
+      resolve(Boolean(result));
+    }
+  }
+
+  function showConfirmDialog({
+    title = tr("ยืนยันการดำเนินการ", "Confirm action"),
+    message = "",
+    confirmText = tr("ยืนยัน", "Confirm"),
+    cancelText = tr("ยกเลิก", "Cancel"),
+    danger = true
+  } = {}) {
+    if (!dom.dialogAppConfirm || !dom.appConfirmTitle || !dom.appConfirmText || !dom.btnOkAppConfirm || !dom.btnCancelAppConfirm) {
+      return Promise.resolve(window.confirm(message || title));
+    }
+    if (typeof appConfirmResolver === "function") {
+      appConfirmResolver(false);
+      appConfirmResolver = null;
+    }
+    dom.appConfirmTitle.textContent = title;
+    dom.appConfirmText.textContent = message;
+    dom.btnOkAppConfirm.textContent = confirmText;
+    dom.btnCancelAppConfirm.textContent = cancelText;
+    dom.btnOkAppConfirm.classList.toggle("btn-danger-solid", Boolean(danger));
+    dom.btnOkAppConfirm.classList.toggle("btn-primary", !danger);
+    dom.dialogAppConfirm.classList.remove("hidden");
+    return new Promise((resolve) => {
+      appConfirmResolver = resolve;
+    });
+  }
   function showMessage(msg, options = {}) {
     if (!msg) return;
     const { actionLabel = "", onAction = null, duration = 3200 } = options || {};
@@ -1998,7 +2043,22 @@
 
   async function deleteCloudTrip(tripId) {
     if (!state.currentUser || !db) return;
-    if (!window.confirm(tr("คุณต้องการลบประวัตินี้หรือไม่?", "Delete this trip from history?"))) return;
+    const targetTrip = getAllLoadedCloudTrips().find((t) => t.id === tripId);
+    const confirmed = await showConfirmDialog({
+      title: tr("ยืนยันการลบทริป?", "Delete this trip?"),
+      message: targetTrip?.tripName
+        ? tr(
+            `คุณต้องการลบทริปส่วนตัว "${targetTrip.tripName}" ออกจากประวัติบน Cloud หรือไม่? (ไม่สามารถกู้คืนได้)`,
+            `Permanently delete personal trip "${targetTrip.tripName}" from Cloud history?`
+          )
+        : tr(
+            "คุณต้องการลบประวัตินี้หรือไม่? (ไม่สามารถกู้คืนได้)",
+            "Delete this trip from history? This cannot be undone."
+          ),
+      confirmText: tr("ลบทริป", "Delete trip"),
+      danger: true
+    });
+    if (!confirmed) return;
     try {
       await db
         .collection("users")
@@ -2590,14 +2650,16 @@
 
   async function regenerateSharedTripToken() {
     if (!isSharedTripActive() || !isCurrentUserTripOwner() || !db) return;
-    if (
-      !window.confirm(
-        tr(
-          "ต้องการรีเซ็ตลิงก์เชิญใหม่หรือไม่? (ลิงก์เดิมจะใช้เข้าร่วมไม่ได้อีก แต่เพื่อนที่เข้าร่วมแล้วจะยังมีสิทธิ์อยู่จนกว่าจะถูกลบ)",
-          "Reset the invite link? The old link will stop working, while existing collaborators keep access until removed."
-        )
-      )
-    ) {
+    const confirmed = await showConfirmDialog({
+      title: tr("รีเซ็ตลิงก์เชิญใหม่?", "Reset invite link?"),
+      message: tr(
+        "ลิงก์เดิมจะใช้เข้าร่วมไม่ได้อีก แต่เพื่อนที่เข้าร่วมแล้วจะยังมีสิทธิ์อยู่จนกว่าจะถูกลบ",
+        "The old link will stop working, while existing collaborators keep access until removed."
+      ),
+      confirmText: tr("รีเซ็ตลิงก์", "Reset link"),
+      danger: false
+    });
+    if (!confirmed) {
       return;
     }
     try {
@@ -2612,14 +2674,16 @@
   async function removeCollaboratorFromSharedTrip(targetUid, targetName) {
     if (!isSharedTripActive() || !isCurrentUserTripOwner() || !db) return;
     if (targetUid === state.currentUser?.uid) return;
-    if (
-      !window.confirm(
-        tr(
-          `ต้องการถอนสิทธิ์ของ "${targetName}" ออกจากทริปนี้หรือไม่?`,
-          `Remove "${targetName}" from this shared trip?`
-        )
-      )
-    ) {
+    const confirmed = await showConfirmDialog({
+      title: tr("ถอนสิทธิ์ผู้ร่วมกรอก?", "Remove collaborator?"),
+      message: tr(
+        `ต้องการถอนสิทธิ์ของ "${targetName}" ออกจากทริปนี้หรือไม่?`,
+        `Remove "${targetName}" from this shared trip?`
+      ),
+      confirmText: tr("ถอนสิทธิ์", "Remove"),
+      danger: true
+    });
+    if (!confirmed) {
       return;
     }
     try {
@@ -2643,7 +2707,16 @@
     if (!isSharedTripActive() || isCurrentUserTripOwner() || !db || !state.currentUser) {
       return;
     }
-    if (!window.confirm(tr("ต้องการออกจากทริปที่แชร์นี้หรือไม่?", "Leave this shared trip?"))) return;
+    const confirmed = await showConfirmDialog({
+      title: tr("ออกจากทริปที่แชร์?", "Leave shared trip?"),
+      message: tr(
+        "ต้องการออกจากทริปที่แชร์นี้หรือไม่? หากต้องการกลับมาแก้ไขจะต้องขอลิงก์เชิญใหม่",
+        "Leave this shared trip? You'll need a new invite link to rejoin."
+      ),
+      confirmText: tr("ออกจากทริป", "Leave trip"),
+      danger: true
+    });
+    if (!confirmed) return;
     const myUid = state.currentUser.uid;
     const tripId = state.sharedTripId;
     try {
@@ -2666,14 +2739,22 @@
 
   async function deleteSharedTrip(tripId) {
     if (!state.currentUser || !db) return;
-    if (
-      !window.confirm(
-        tr(
-          "คุณต้องการลบทริปที่แชร์นี้ถาวรหรือไม่? (รายการค่าใช้จ่ายทั้งหมดของทุกคนในทริปนี้จะถูกลบ)",
-          "Permanently delete this shared trip? All expenses from every collaborator will be deleted."
-        )
-      )
-    ) {
+    const targetTrip = state.sharedTrips.find((t) => t.id === tripId);
+    const confirmed = await showConfirmDialog({
+      title: tr("ยืนยันการลบทริปที่แชร์?", "Delete shared trip?"),
+      message: targetTrip?.tripName
+        ? tr(
+            `คุณต้องการลบทริปที่แชร์ "${targetTrip.tripName}" ถาวรหรือไม่? (รายการค่าใช้จ่ายทั้งหมดของทุกคนในทริปนี้จะถูกลบ)`,
+            `Permanently delete shared trip "${targetTrip.tripName}"? All expenses from every collaborator will be deleted.`
+          )
+        : tr(
+            "คุณต้องการลบทริปที่แชร์นี้ถาวรหรือไม่? (รายการค่าใช้จ่ายทั้งหมดของทุกคนในทริปนี้จะถูกลบ)",
+            "Permanently delete this shared trip? All expenses from every collaborator will be deleted."
+          ),
+      confirmText: tr("ลบทริป", "Delete trip"),
+      danger: true
+    });
+    if (!confirmed) {
       return;
     }
     try {
@@ -2901,14 +2982,16 @@
 
   async function disablePublicReadOnlyView() {
     if (!db || !state.currentUser || !state.publicViewToken) return;
-    if (
-      !window.confirm(
-        tr(
-          "ต้องการปิดลิงก์ดูอย่างเดียวนี้หรือไม่? (คนที่เปิดลิงก์อยู่จะดูข้อมูลไม่ได้จนกว่าจะสร้างใหม่)",
-          "Disable this read-only link? Anyone with the link won't be able to view until re-enabled."
-        )
-      )
-    ) {
+    const confirmed = await showConfirmDialog({
+      title: tr("ปิดลิงก์ดูอย่างเดียว?", "Disable read-only link?"),
+      message: tr(
+        "คนที่เปิดลิงก์อยู่จะดูข้อมูลไม่ได้จนกว่าจะสร้างหรือเปิดใช้งานใหม่อีกครั้ง",
+        "Anyone with this link won't be able to view the trip until re-enabled."
+      ),
+      confirmText: tr("ปิดลิงก์", "Disable link"),
+      danger: true
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -3145,17 +3228,19 @@
     showMessage(tr(`เปลี่ยนชื่อกลุ่มเป็น "${name}" แล้ว`, `Renamed group to "${name}".`));
   }
 
-  function deleteFriendGroup(groupId) {
+  async function deleteFriendGroup(groupId) {
     const target = state.friendGroups.find((g) => g.id === groupId);
     if (!target) return;
-    if (
-      !window.confirm(
-        tr(
-          `ต้องการลบกลุ่ม "${target.name}" หรือไม่? (รายชื่อเพื่อนในสมุดจะไม่ถูกลบ)`,
-          `Delete group "${target.name}"? (Friends in your book won't be deleted.)`
-        )
-      )
-    ) {
+    const confirmed = await showConfirmDialog({
+      title: tr("ยืนยันการลบกลุ่มเพื่อน?", "Delete friend group?"),
+      message: tr(
+        `ต้องการลบกลุ่ม "${target.name}" หรือไม่? (รายชื่อเพื่อนในสมุดจะไม่ถูกลบ)`,
+        `Delete group "${target.name}"? (Friends in your book won't be deleted.)`
+      ),
+      confirmText: tr("ลบกลุ่ม", "Delete group"),
+      danger: true
+    });
+    if (!confirmed) {
       return;
     }
     if (state.selectedFriendGroupId === groupId) {
@@ -3222,16 +3307,23 @@
     );
   }
 
-  function deleteFriendFromBook(friendId) {
-    if (
-      !window.confirm(
-        tr(
-          "ต้องการลบเพื่อนคนนี้ออกจากสมุดรายชื่อประจำหรือไม่?",
-          "Delete this friend from your Friend Book?"
-        )
-      )
-    )
-      return;
+  async function deleteFriendFromBook(friendId) {
+    const target = state.friendBook.find((f) => f.id === friendId);
+    const confirmed = await showConfirmDialog({
+      title: tr("ลบออกจากสมุดเพื่อน?", "Delete from Friend Book?"),
+      message: target?.name
+        ? tr(
+            `ต้องการลบ "${target.name}" ออกจากสมุดรายชื่อประจำหรือไม่?`,
+            `Delete "${target.name}" from your Friend Book?`
+          )
+        : tr(
+            "ต้องการลบเพื่อนคนนี้ออกจากสมุดรายชื่อประจำหรือไม่?",
+            "Delete this friend from your Friend Book?"
+          ),
+      confirmText: tr("ลบรายชื่อ", "Delete"),
+      danger: true
+    });
+    if (!confirmed) return;
     if (state.editingBookFriendId === friendId) {
       resetFriendBookForm();
     }
@@ -4894,6 +4986,7 @@
   // ============================================================================
 
   function closeAllSheets() {
+    resolveAppConfirm(false);
     document.querySelectorAll(".sheet-backdrop, .modal-backdrop").forEach((el) => {
       el.classList.add("hidden");
     });
@@ -7525,6 +7618,14 @@
       });
     }
 
+    // Reusable In-App Confirm Dialog
+    if (dom.btnCancelAppConfirm) {
+      dom.btnCancelAppConfirm.addEventListener("click", () => resolveAppConfirm(false));
+    }
+    if (dom.btnOkAppConfirm) {
+      dom.btnOkAppConfirm.addEventListener("click", () => resolveAppConfirm(true));
+    }
+
     // PromptPay QR Dialog Controls
     if (dom.btnClosePpQr) {
       dom.btnClosePpQr.addEventListener("click", () => {
@@ -7873,6 +7974,10 @@
     document.querySelectorAll(".sheet-backdrop, .modal-backdrop").forEach((backdrop) => {
       backdrop.addEventListener("click", (ev) => {
         if (ev.target === backdrop) {
+          if (backdrop === dom.dialogAppConfirm) {
+            resolveAppConfirm(false);
+            return;
+          }
           backdrop.classList.add("hidden");
         }
       });
@@ -8026,6 +8131,9 @@
           if (!top) break;
           if (top === dom.dialogDeleteExpenseConfirm) {
             state.pendingDeleteExpenseId = null;
+          }
+          if (top === dom.dialogAppConfirm) {
+            resolveAppConfirm(false);
           }
           blurFocusedInside(top);
           resetSheetDragStyles(top);

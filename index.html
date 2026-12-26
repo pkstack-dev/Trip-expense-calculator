@@ -61,7 +61,7 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261226_5" />
+  <link rel="stylesheet" href="./styles.css?v=20261226_6" />
 </head>
 <body>
   <div class="app-shell">
@@ -1254,6 +1254,18 @@
     </div>
   </div>
 
+  <!-- 11b. Reusable In-App Confirm Dialog (replaces browser window.confirm) -->
+  <div id="dialogAppConfirm" class="modal-backdrop modal-backdrop-top hidden" role="dialog" aria-modal="true" aria-labelledby="appConfirmTitle">
+    <div class="alert-dialog">
+      <h3 id="appConfirmTitle" class="dialog-title" data-en="Confirm action">ยืนยันการดำเนินการ</h3>
+      <p id="appConfirmText" class="dialog-text"></p>
+      <div class="dialog-actions">
+        <button type="button" id="btnCancelAppConfirm" class="btn-text" data-en="Cancel">ยกเลิก</button>
+        <button type="button" id="btnOkAppConfirm" class="btn btn-danger-solid" data-en="Confirm">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 12. PromptPay QR Dialog -->
   <div id="dialogPromptPayQr" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ppQrTitle">
     <div class="alert-dialog pp-qr-dialog">
@@ -1418,7 +1430,7 @@
   <script defer src="./i18n.js?v=20261223_1"></script>
   <script defer src="./calculator.js?v=20261225_1"></script>
   <script defer src="./summary-exporter.js?v=20261226_2"></script>
-  <script defer src="./app.js?v=20261226_7"></script>
+  <script defer src="./app.js?v=20261226_8"></script>
   <script>
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       window.addEventListener("load", function () {
