@@ -3734,7 +3734,9 @@ body.is-readonly .main-content {
 #homeView.is-cloud-loading .home-empty-card,
 #homeView.is-cloud-loading .home-shortcuts-row,
 #homeView.is-cloud-loading .home-recent-card,
-#homeView.is-cloud-loading .home-guest-notice {
+#homeView.is-cloud-loading .home-guest-notice,
+#homeView.is-cloud-loading .home-coffee-link,
+#homeView.is-cloud-loading .home-guide-link {
   display: none !important;
 }
 

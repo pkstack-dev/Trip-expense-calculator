@@ -143,9 +143,9 @@
       el.setAttribute("aria-label", en ? el.dataset.enAria : el.dataset.thAria);
     });
 
-    // Update all language toggle button labels
+    // Update all language toggle button labels (show target language to switch to)
     root.querySelectorAll(".hero-lang-btn").forEach((btn) => {
-      btn.textContent = en ? "EN" : "TH";
+      btn.textContent = en ? "TH" : "EN";
       const label = en ? "Switch language to Thai" : "เปลี่ยนภาษาเป็นอังกฤษ";
       btn.setAttribute("title", label);
       btn.setAttribute("aria-label", label);
