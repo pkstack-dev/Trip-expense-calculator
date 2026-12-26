@@ -1029,6 +1029,7 @@
     homeGreetingTitle: document.getElementById("homeGreetingTitle"),
     homeGreetingSub: document.getElementById("homeGreetingSub"),
     homeLatestCard: document.getElementById("homeLatestCard"),
+    homeLatestLoadingBody: document.getElementById("homeLatestLoadingBody"),
     homeLatestDot: document.getElementById("homeLatestDot"),
     homeLatestSectionLabel: document.getElementById("homeLatestSectionLabel"),
     homeLatestBadge: document.getElementById("homeLatestBadge"),
@@ -3734,6 +3735,9 @@
     if (hasLatest) {
       const isLoading = latestSource.type === "loading";
       dom.homeLatestCard.classList.toggle("is-loading", isLoading);
+      if (dom.homeLatestLoadingBody) {
+        dom.homeLatestLoadingBody.classList.toggle("hidden", !isLoading);
+      }
       if (dom.btnHomeContinueLatest) {
         dom.btnHomeContinueLatest.disabled = isLoading;
       }
@@ -3832,6 +3836,9 @@
         : tr("เข้าสู่ระบบเพื่อดู", "Sign in to view");
     } else {
       dom.homeLatestCard.classList.remove("is-loading");
+      if (dom.homeLatestLoadingBody) {
+        dom.homeLatestLoadingBody.classList.add("hidden");
+      }
       if (dom.btnHomeContinueLatest) {
         dom.btnHomeContinueLatest.disabled = false;
       }

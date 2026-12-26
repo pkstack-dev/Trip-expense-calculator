@@ -2290,6 +2290,19 @@ html[data-auth-hint="cloud"] #userProfileWrap {
   border-top-color: var(--brand-teal);
 }
 
+.spinner-lg {
+  width: 38px;
+  height: 38px;
+  border-width: 3.5px;
+  border-color: rgba(79, 70, 229, 0.16);
+  border-top-color: var(--primary);
+}
+
+[data-theme="dark"] .spinner-lg {
+  border-color: rgba(129, 140, 248, 0.22);
+  border-top-color: var(--primary);
+}
+
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
@@ -3694,20 +3707,37 @@ body.is-readonly .main-content {
   color: var(--on-surface-variant);
 }
 
-.home-latest-card.is-loading .home-latest-dot {
-  animation: pulseLoading 1.1s ease-in-out infinite;
+.home-latest-loading-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 162px;
+  padding: 20px 12px;
+  text-align: center;
 }
 
-.home-latest-card.is-loading .home-latest-title,
-.home-latest-card.is-loading .home-latest-meta,
-.home-latest-card.is-loading .home-latest-total {
-  opacity: 0.6;
-  animation: pulseLoading 1.3s ease-in-out infinite;
+.home-latest-loading-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--on-surface);
 }
 
-@keyframes pulseLoading {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 0.9; }
+.home-latest-loading-sub {
+  font-size: 12.5px;
+  color: var(--on-surface-variant);
+}
+
+.home-latest-card.is-loading .home-latest-top,
+.home-latest-card.is-loading .home-latest-info,
+.home-latest-card.is-loading .home-divider,
+.home-latest-card.is-loading .home-latest-footer {
+  display: none;
+}
+
+.home-latest-card.is-loading .home-latest-loading-body {
+  display: flex;
 }
 
 /* Settlement amount-changed warning state */
