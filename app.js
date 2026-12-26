@@ -50,6 +50,10 @@
   function initFirebase() {
     if (typeof window.firebase === "undefined") {
       console.warn("Firebase SDK not loaded.");
+      state.authResolved = true;
+      state.cloudHistoryLoaded = true;
+      state.sharedTripsLoaded = true;
+      if (state.showHomeView) renderHomeView();
       return;
     }
     try {
@@ -1028,8 +1032,8 @@
     btnHomeSignOut: document.getElementById("btnHomeSignOut"),
     homeGreetingTitle: document.getElementById("homeGreetingTitle"),
     homeGreetingSub: document.getElementById("homeGreetingSub"),
+    homeCloudLoadingView: document.getElementById("homeCloudLoadingView"),
     homeLatestCard: document.getElementById("homeLatestCard"),
-    homeLatestLoadingBody: document.getElementById("homeLatestLoadingBody"),
     homeLatestDot: document.getElementById("homeLatestDot"),
     homeLatestSectionLabel: document.getElementById("homeLatestSectionLabel"),
     homeLatestBadge: document.getElementById("homeLatestBadge"),
@@ -3726,35 +3730,29 @@
         ? tr(`สมุดเพื่อน (${state.friendBook.length})`, `Friends (${state.friendBook.length})`)
         : tr("สมุดเพื่อน", "Friend Book");
 
+    // Unified full-Home loading view while syncing initial Cloud data
+    const isFullHomeLoading = latestSource?.type === "loading";
+    dom.homeView.classList.toggle("is-cloud-loading", isFullHomeLoading);
+    if (dom.homeCloudLoadingView) {
+      dom.homeCloudLoadingView.classList.toggle("hidden", !isFullHomeLoading);
+    }
+
     // Latest trip vs empty start
-    const hasLatest = Boolean(latestSource);
+    const hasLatest = Boolean(latestSource) && !isFullHomeLoading;
     dom.homeLatestCard.classList.toggle("hidden", !hasLatest);
     dom.homeActionsRow.classList.toggle("hidden", !hasLatest);
-    dom.homeEmptyStartCard.classList.toggle("hidden", hasLatest);
+    dom.homeEmptyStartCard.classList.toggle("hidden", isFullHomeLoading || hasLatest);
 
     if (hasLatest) {
-      const isLoading = latestSource.type === "loading";
-      dom.homeLatestCard.classList.toggle("is-loading", isLoading);
-      if (dom.homeLatestLoadingBody) {
-        dom.homeLatestLoadingBody.classList.toggle("hidden", !isLoading);
-      }
+      dom.homeLatestCard.classList.remove("is-loading");
       if (dom.btnHomeContinueLatest) {
-        dom.btnHomeContinueLatest.disabled = isLoading;
+        dom.btnHomeContinueLatest.disabled = false;
       }
 
       let badgeText = "Cloud";
       let badgeClass = "";
       let dotColor = "var(--primary)";
-      if (isLoading) {
-        dom.homeLatestSectionLabel.textContent = tr("กำลังโหลดทริปล่าสุด", "Loading latest trip");
-        dom.homeLatestTitle.textContent = tr("กำลังซิงค์ข้อมูลจาก Cloud...", "Syncing from Cloud...");
-        dom.homeLatestMeta.textContent = tr("โปรดรอสักครู่", "Please wait a moment");
-        dom.homeLatestTotal.textContent = "…";
-        badgeText = tr("กำลังโหลด", "Loading");
-        badgeClass = "is-loading";
-        dotColor = "var(--outline)";
-        dom.btnHomeContinueLatest.onclick = null;
-      } else if (latestSource.type === "cloud") {
+      if (latestSource.type === "cloud") {
         const t = latestSource.trip;
         const isShared = Boolean(t.isShared);
         const isOwner = isShared && t.ownerUid === user?.uid;
@@ -3827,18 +3825,13 @@
       dom.homeLatestBadge.className = `home-status-pill ${badgeClass}`.trim();
       dom.homeLatestDot.style.background = dotColor;
 
-      dom.homeHistorySub.textContent = isLoading
-        ? tr("กำลังโหลด...", "Loading...")
-        : isSignedIn
+      dom.homeHistorySub.textContent = isSignedIn
         ? combined.length > 0
           ? tr(`ดูทั้งหมด ${combined.length} ทริป`, `View all ${pluralEn(combined.length, "trip")}`)
           : tr("ยังไม่มีประวัติ", "No history yet")
         : tr("เข้าสู่ระบบเพื่อดู", "Sign in to view");
     } else {
       dom.homeLatestCard.classList.remove("is-loading");
-      if (dom.homeLatestLoadingBody) {
-        dom.homeLatestLoadingBody.classList.add("hidden");
-      }
       if (dom.btnHomeContinueLatest) {
         dom.btnHomeContinueLatest.disabled = false;
       }
@@ -3857,9 +3850,9 @@
 
     dom.homeRecentCard.classList.toggle(
       "hidden",
-      !isSignedIn || previewTrips.length === 0
+      isFullHomeLoading || !isSignedIn || previewTrips.length === 0
     );
-    dom.homeGuestNoticeCard.classList.toggle("hidden", isSignedIn);
+    dom.homeGuestNoticeCard.classList.toggle("hidden", isFullHomeLoading || isSignedIn);
 
     if (isSignedIn && previewTrips.length > 0) {
       dom.homeRecentList.innerHTML = "";

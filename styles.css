@@ -3707,19 +3707,19 @@ body.is-readonly .main-content {
   color: var(--on-surface-variant);
 }
 
-.home-latest-loading-body {
+.home-cloud-loading-view {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 162px;
-  padding: 20px 12px;
+  gap: 12px;
+  min-height: 290px;
+  padding: 36px 20px;
   text-align: center;
 }
 
 .home-latest-loading-title {
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--on-surface);
 }
@@ -3729,15 +3729,13 @@ body.is-readonly .main-content {
   color: var(--on-surface-variant);
 }
 
-.home-latest-card.is-loading .home-latest-top,
-.home-latest-card.is-loading .home-latest-info,
-.home-latest-card.is-loading .home-divider,
-.home-latest-card.is-loading .home-latest-footer {
-  display: none;
-}
-
-.home-latest-card.is-loading .home-latest-loading-body {
-  display: flex;
+#homeView.is-cloud-loading .home-latest-card,
+#homeView.is-cloud-loading .home-actions-row,
+#homeView.is-cloud-loading .home-empty-card,
+#homeView.is-cloud-loading .home-shortcuts-row,
+#homeView.is-cloud-loading .home-recent-card,
+#homeView.is-cloud-loading .home-guest-notice {
+  display: none !important;
 }
 
 /* Settlement amount-changed warning state */

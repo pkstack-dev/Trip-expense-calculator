@@ -61,7 +61,7 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261226_7" />
+  <link rel="stylesheet" href="./styles.css?v=20261226_8" />
 </head>
 <body>
   <div class="app-shell">
@@ -128,14 +128,15 @@
       </header>
 
       <main class="home-content">
+        <!-- 0. Unified Full-Home Cloud Sync Loading State -->
+        <section id="homeCloudLoadingView" class="app-card home-cloud-loading-view hidden" aria-live="polite" aria-label="กำลังซิงค์ข้อมูลจาก Cloud" data-en-aria="Syncing from Cloud">
+          <div class="spinner spinner-lg" aria-hidden="true"></div>
+          <div class="home-latest-loading-title" data-en="Syncing from Cloud...">กำลังซิงค์ข้อมูลจาก Cloud...</div>
+          <div class="home-latest-loading-sub" data-en="Loading your latest trip and history">กำลังโหลดทริปล่าสุดและประวัติของคุณ</div>
+        </section>
+
         <!-- 1. Latest Trip Highlight Card -->
         <section id="homeLatestCard" class="app-card home-latest-card hidden" aria-label="ทริปล่าสุด" data-en-aria="Latest trip">
-          <div id="homeLatestLoadingBody" class="home-latest-loading-body hidden" aria-live="polite">
-            <div class="spinner spinner-lg" aria-hidden="true"></div>
-            <div class="home-latest-loading-title" data-en="Syncing from Cloud...">กำลังซิงค์ข้อมูลจาก Cloud...</div>
-            <div class="home-latest-loading-sub" data-en="Please wait a moment">โปรดรอสักครู่</div>
-          </div>
-
           <div class="home-latest-top">
             <div class="home-latest-label-wrap">
               <span id="homeLatestDot" class="home-latest-dot"></span>
@@ -204,7 +205,7 @@
         </section>
 
         <!-- 3. Shortcut Row -->
-        <div class="home-shortcuts-row">
+        <div id="homeShortcutsRow" class="home-shortcuts-row">
           <button type="button" id="btnHomeFriendBook" class="home-mini-shortcut">
             <span class="material-symbols-rounded is-teal">contacts</span>
             <span id="homeFriendBookLabel" data-en="Friend Book">สมุดเพื่อน</span>
@@ -1436,7 +1437,7 @@
   <script defer src="./i18n.js?v=20261223_1"></script>
   <script defer src="./calculator.js?v=20261225_1"></script>
   <script defer src="./summary-exporter.js?v=20261226_2"></script>
-  <script defer src="./app.js?v=20261226_9"></script>
+  <script defer src="./app.js?v=20261226_10"></script>
   <script>
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       window.addEventListener("load", function () {
