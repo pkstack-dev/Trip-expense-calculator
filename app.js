@@ -595,6 +595,31 @@
     return `${day} ${month} ${beYear}`;
   }
 
+  function pluralEn(count, singular, plural) {
+    return `${count} ${count === 1 ? singular : plural || `${singular}s`}`;
+  }
+
+  function formatTripCardDate(trip) {
+    if (!trip) return "";
+    if (trip.updatedAtMs && Number.isFinite(trip.updatedAtMs) && trip.updatedAtMs > 0) {
+      return formatThaiDate(trip.updatedAtMs);
+    }
+    const raw = String(trip.date || "").trim();
+    if (!raw) return "";
+    // Normalize legacy "d/M/YYYY HH:mm:ss" strings to drop seconds and match active locale era
+    const m = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (m) {
+      const day = Number(m[1]);
+      const monthIdx = Number(m[2]) - 1;
+      const yearNum = Number(m[3]);
+      const ceYear = yearNum >= 2400 ? yearNum - 543 : yearNum;
+      if (monthIdx >= 0 && monthIdx < 12) {
+        return formatThaiDate(new Date(ceYear, monthIdx, day, 12, 0, 0).getTime());
+      }
+    }
+    return raw.replace(/(\d{1,2}:\d{2}):\d{2}/, "$1");
+  }
+
   function defaultTripName(millis = Date.now()) {
     return isEn() ? `Trip ${formatThaiDate(millis)}` : `ทริปวันที่ ${formatThaiDate(millis)}`;
   }
@@ -908,6 +933,7 @@
     expenseFormReceiptDataUrl: null,
     expenseFormReceiptFile: null,
     isUploadingReceipt: false,
+    isSavingExpense: false,
 
     pendingDeleteExpenseId: null,
     lastDeletedExpense: null,
@@ -1546,9 +1572,12 @@
 
   function recalculateState(options = {}) {
     const skipAutoSync = Boolean(options && options.skipAutoSync);
+    const skipDraftSave = Boolean(options && options.skipDraftSave);
     state.balances = calculateBalances(state.members, state.expenses);
     state.settlements = calculateSettlements(state.balances);
-    saveActiveDraft({ keepTimestamp: skipAutoSync });
+    if (!skipDraftSave) {
+      saveActiveDraft({ keepTimestamp: skipAutoSync });
+    }
     renderAll();
     if (!skipAutoSync) {
       scheduleCloudAutoSync();
@@ -2991,6 +3020,7 @@
       };
       state.tripName = trip.tripName;
       state.members = trip.members;
+      state.expenses = [];
       state.settlementStatus = trip.settlementStatus || {};
       dom.tripNameInput.value = state.tripName;
       setView(false);
@@ -3024,13 +3054,17 @@
     state.members = [];
     state.expenses = [];
     state.settlementStatus = {};
+    state.lastDeletedExpense = null;
+    state.editingExpenseId = null;
     state.expenseSearch = "";
+    state.expenseSort = "date_desc";
     state.expenseFilter = "all";
     if (dom.expenseSearchInput) dom.expenseSearchInput.value = "";
+    if (dom.expenseSortSelect) dom.expenseSortSelect.value = "date_desc";
     if (dom.btnClearExpenseSearch) dom.btnClearExpenseSearch.classList.add("hidden");
     dom.tripNameInput.value = state.tripName;
     setView(false);
-    recalculateState({ skipAutoSync: true });
+    recalculateState({ skipAutoSync: true, skipDraftSave: true });
   }
 
   function renderHomeView() {
@@ -3127,13 +3161,18 @@
           typeof t.totalAmount === "number"
             ? t.totalAmount
             : t.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
-        const dateStr =
-          t.date || (t.updatedAtMs ? formatThaiDate(t.updatedAtMs) : "");
+        const dateStr = formatTripCardDate(t);
         dom.homeLatestSectionLabel.textContent = tr("ทริปล่าสุดของคุณ", "Your Latest Trip");
         dom.homeLatestTitle.textContent = t.tripName || tr("ทริปไม่มีชื่อ", "Untitled Trip");
         dom.homeLatestMeta.textContent = dateStr
-          ? tr(`${t.members.length} คน · ${expCount} รายการ · ${dateStr}`, `${t.members.length} people · ${expCount} items · ${dateStr}`)
-          : tr(`${t.members.length} คน · ${expCount} รายการ`, `${t.members.length} people · ${expCount} items`);
+          ? tr(
+              `${t.members.length} คน · ${expCount} รายการ · ${dateStr}`,
+              `${pluralEn(t.members.length, "person", "people")} · ${pluralEn(expCount, "item")} · ${dateStr}`
+            )
+          : tr(
+              `${t.members.length} คน · ${expCount} รายการ`,
+              `${pluralEn(t.members.length, "person", "people")} · ${pluralEn(expCount, "item")}`
+            );
         dom.homeLatestTotal.textContent = `฿${formatAmount(total)}`;
         if (isShared && !t.shareEnabled) {
           badgeText = tr("ปิดรับแก้ไข", "Editing Closed");
@@ -3161,8 +3200,14 @@
         dom.homeLatestSectionLabel.textContent = tr("ทริปล่าสุดในเครื่อง", "Latest Local Trip");
         dom.homeLatestTitle.textContent = state.tripName || defaultTripName();
         dom.homeLatestMeta.textContent = dateStr
-          ? tr(`${state.members.length} คน · ${state.expenses.length} รายการ · ${dateStr}`, `${state.members.length} people · ${state.expenses.length} items · ${dateStr}`)
-          : tr(`${state.members.length} คน · ${state.expenses.length} รายการ`, `${state.members.length} people · ${state.expenses.length} items`);
+          ? tr(
+              `${state.members.length} คน · ${state.expenses.length} รายการ · ${dateStr}`,
+              `${pluralEn(state.members.length, "person", "people")} · ${pluralEn(state.expenses.length, "item")} · ${dateStr}`
+            )
+          : tr(
+              `${state.members.length} คน · ${state.expenses.length} รายการ`,
+              `${pluralEn(state.members.length, "person", "people")} · ${pluralEn(state.expenses.length, "item")}`
+            );
         dom.homeLatestTotal.textContent = `฿${formatAmount(total)}`;
         badgeText = tr("ในเครื่อง", "On Device");
         badgeClass = "is-amber";
@@ -3182,7 +3227,7 @@
         ? tr("กำลังโหลด...", "Loading...")
         : isSignedIn
         ? combined.length > 0
-          ? tr(`ดูทั้งหมด ${combined.length} ทริป`, `View all ${combined.length} trips`)
+          ? tr(`ดูทั้งหมด ${combined.length} ทริป`, `View all ${pluralEn(combined.length, "trip")}`)
           : tr("ยังไม่มีประวัติ", "No history yet")
         : tr("เข้าสู่ระบบเพื่อดู", "Sign in to view");
     } else {
@@ -3219,10 +3264,9 @@
           typeof trip.totalAmount === "number"
             ? trip.totalAmount
             : trip.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
-        const dateStr =
-          trip.date || (trip.updatedAtMs ? formatThaiDate(trip.updatedAtMs) : "");
+        const dateStr = formatTripCardDate(trip);
         const roleSuffix = !isShared
-          ? tr(`${expCount} รายการ`, `${expCount} items`)
+          ? tr(`${expCount} รายการ`, pluralEn(expCount, "item"))
           : !trip.shareEnabled
           ? tr("ปิดรับแก้ไข", "Editing Closed")
           : isOwner
@@ -3247,8 +3291,14 @@
         const subEl = document.createElement("div");
         subEl.className = "home-recent-sub";
         subEl.textContent = dateStr
-          ? tr(`${dateStr} · ${trip.members.length} คน · ${roleSuffix}`, `${dateStr} · ${trip.members.length} people · ${roleSuffix}`)
-          : tr(`${trip.members.length} คน · ${roleSuffix}`, `${trip.members.length} people · ${roleSuffix}`);
+          ? tr(
+              `${dateStr} · ${trip.members.length} คน · ${roleSuffix}`,
+              `${dateStr} · ${pluralEn(trip.members.length, "person", "people")} · ${roleSuffix}`
+            )
+          : tr(
+              `${trip.members.length} คน · ${roleSuffix}`,
+              `${pluralEn(trip.members.length, "person", "people")} · ${roleSuffix}`
+            );
 
         const amtEl = document.createElement("div");
         amtEl.className = "home-recent-amount";
@@ -3471,8 +3521,14 @@
 
     animateHeroTotal(totalAmount);
 
-    dom.pillHeadcount.textContent = tr(`👥 ${totalHeadcount} คน`, `👥 ${totalHeadcount} people`);
-    dom.pillExpenseCount.textContent = tr(`🧾 ${state.expenses.length} รายการ`, `🧾 ${state.expenses.length} items`);
+    dom.pillHeadcount.textContent = tr(
+      `👥 ${totalHeadcount} คน`,
+      `👥 ${pluralEn(totalHeadcount, "person", "people")}`
+    );
+    dom.pillExpenseCount.textContent = tr(
+      `🧾 ${state.expenses.length} รายการ`,
+      `🧾 ${pluralEn(state.expenses.length, "item")}`
+    );
 
     if (totalHeadcount > 0 && totalAmount > 0) {
       dom.pillAvgPerPerson.textContent = tr(
@@ -3746,6 +3802,13 @@
     if (dom.expenseFilterEmpty) {
       dom.expenseFilterEmpty.classList.toggle("hidden", filtered.length > 0);
     }
+    const isFiltering = Boolean(searchQ) || filter !== "all";
+    dom.expensesSubtitle.textContent = isFiltering
+      ? tr(
+          `แสดง ${filtered.length}/${state.expenses.length} รายการ`,
+          `Showing ${filtered.length} of ${pluralEn(state.expenses.length, "item")}`
+        )
+      : tr(`${state.expenses.length} รายการ`, pluralEn(state.expenses.length, "item"));
     dom.expensesList.classList.toggle("hidden", filtered.length === 0);
     if (filtered.length === 0) return;
 
@@ -3993,22 +4056,44 @@
     });
   }
 
-  function toggleSettlementPaid(key) {
+  function isSettlementAmountChanged(status, transferAmount) {
+    return (
+      Boolean(status?.paid) &&
+      typeof status?.paidAmount === "number" &&
+      Number.isFinite(status.paidAmount) &&
+      Math.abs(status.paidAmount - Number(transferAmount || 0)) > 0.05
+    );
+  }
+
+  function toggleSettlementPaid(key, currentAmount = null) {
     if (isSharedTripActive() && !canCurrentUserEditSharedTrip()) {
       showMessage(tr("ทริปนี้ปิดรับการแก้ไขชั่วคราว", "Editing is temporarily paused for this trip."));
       return;
     }
     const prev = state.settlementStatus[key] || {};
-    const nextPaid = !prev.paid;
+    const transferAmt =
+      typeof currentAmount === "number" && Number.isFinite(currentAmount)
+        ? Number(currentAmount.toFixed(2))
+        : null;
+    const amountChanged =
+      transferAmt !== null && isSettlementAmountChanged(prev, transferAmt);
+    // If previously paid but amount changed, clicking confirms the new updated amount as Paid!
+    const nextPaid = amountChanged ? true : !prev.paid;
     const me = getCurrentUserMeta();
+    const updatedEntry = {
+      ...prev,
+      paid: nextPaid,
+      paidAtMs: nextPaid ? Date.now() : 0,
+      updatedByName: me.name || ""
+    };
+    if (nextPaid && transferAmt !== null) {
+      updatedEntry.paidAmount = transferAmt;
+    } else if (!nextPaid) {
+      delete updatedEntry.paidAmount;
+    }
     const updatedStatus = {
       ...state.settlementStatus,
-      [key]: {
-        ...prev,
-        paid: nextPaid,
-        paidAtMs: nextPaid ? Date.now() : 0,
-        updatedByName: me.name || ""
-      }
+      [key]: updatedEntry
     };
     state.settlementStatus = updatedStatus;
     saveActiveDraft();
@@ -4021,7 +4106,13 @@
     } else {
       scheduleCloudAutoSync();
     }
-    showMessage(nextPaid ? tr("✅ ทำเครื่องหมายว่าโอนแล้ว", "✅ Marked as paid") : tr("เปลี่ยนเป็นยังไม่โอนแล้ว", "Marked as unpaid"));
+    showMessage(
+      nextPaid
+        ? amountChanged
+          ? tr("✅ อัปเดตยอดโอนใหม่เป็นโอนแล้ว", "✅ Updated payment to new amount")
+          : tr("✅ ทำเครื่องหมายว่าโอนแล้ว", "✅ Marked as paid")
+        : tr("เปลี่ยนเป็นยังไม่โอนแล้ว", "Marked as unpaid")
+    );
   }
 
   function renderCategoryStatsSection() {
@@ -4097,14 +4188,15 @@
 
   function renderSettlementsSection() {
     const hasSettlements = state.settlements.length > 0;
-    const paidCount = state.settlements.filter(
-      (t) => state.settlementStatus[settlementKeyFor(t.fromMember.id, t.toMember.id)]?.paid
-    ).length;
+    const paidCount = state.settlements.filter((t) => {
+      const st = state.settlementStatus[settlementKeyFor(t.fromMember.id, t.toMember.id)];
+      return Boolean(st?.paid) && !isSettlementAmountChanged(st, t.amount);
+    }).length;
 
     dom.settlementsSubtitle.textContent = hasSettlements
       ? tr(
           `${state.settlements.length} รายการโอน · โอนแล้ว ${paidCount}/${state.settlements.length}`,
-          `${state.settlements.length} transfers · Paid ${paidCount}/${state.settlements.length}`
+          `${pluralEn(state.settlements.length, "transfer")} · Paid ${paidCount}/${state.settlements.length}`
         )
       : tr("เคลียร์ยอดเรียบร้อย", "All settled");
 
@@ -4118,10 +4210,11 @@
     state.settlements.forEach((transfer) => {
       const sKey = settlementKeyFor(transfer.fromMember.id, transfer.toMember.id);
       const status = state.settlementStatus[sKey] || {};
-      const isPaid = Boolean(status.paid);
+      const amountChanged = isSettlementAmountChanged(status, transfer.amount);
+      const isFullyPaid = Boolean(status.paid) && !amountChanged;
 
       const box = document.createElement("div");
-      box.className = `settlement-box ${isPaid ? "is-paid" : ""}`;
+      box.className = `settlement-box ${isFullyPaid ? "is-paid" : ""} ${amountChanged ? "is-amount-changed" : ""}`.trim();
 
       const top = document.createElement("div");
       top.className = "settlement-top";
@@ -4205,13 +4298,20 @@
 
       const paidBtn = document.createElement("button");
       paidBtn.type = "button";
-      paidBtn.className = `settlement-chip-btn is-paid-toggle ${isPaid ? "active" : ""}`;
+      paidBtn.className = `settlement-chip-btn is-paid-toggle ${isFullyPaid ? "active" : ""} ${amountChanged ? "is-mismatch" : ""}`.trim();
       paidBtn.disabled = !canEditTrip;
-      paidBtn.innerHTML = `
-        <span class="material-symbols-rounded">${isPaid ? "check_circle" : "radio_button_unchecked"}</span>
-        <span>${isPaid ? tr("โอนแล้ว", "Paid") : tr("ยังไม่โอน", "Unpaid")}</span>
-      `;
-      paidBtn.addEventListener("click", () => toggleSettlementPaid(sKey));
+      const paidIcon = document.createElement("span");
+      paidIcon.className = "material-symbols-rounded";
+      paidIcon.textContent = isFullyPaid ? "check_circle" : amountChanged ? "warning" : "radio_button_unchecked";
+      const paidLabel = document.createElement("span");
+      paidLabel.textContent = isFullyPaid
+        ? tr("โอนแล้ว", "Paid")
+        : amountChanged
+        ? tr(`ยอดเปลี่ยน (เดิม ฿${formatAmount(status.paidAmount)})`, `Amount changed (paid ฿${formatAmount(status.paidAmount)})`)
+        : tr("ยังไม่โอน", "Unpaid");
+      paidBtn.appendChild(paidIcon);
+      paidBtn.appendChild(paidLabel);
+      paidBtn.addEventListener("click", () => toggleSettlementPaid(sKey, transfer.amount));
       actionsBar.appendChild(paidBtn);
 
       if (canEditTrip) {
@@ -4884,9 +4984,10 @@
 
     const canSave =
       !state.isUploadingReceipt &&
+      !state.isSavingExpense &&
       state.members.length > 0 &&
       title.length > 0 &&
-      !isNaN(amount) &&
+      Number.isFinite(amount) &&
       amount > 0 &&
       Boolean(state.expenseFormPayerId) &&
       participantIds.length > 0 &&
@@ -4898,7 +4999,10 @@
   }
 
   async function saveExpenseFromSheet() {
+    if (state.isSavingExpense) return;
     if (!validateExpenseSheetForm()) return;
+    state.isSavingExpense = true;
+    try {
     const isEdit = Boolean(state.editingExpenseId);
     const existingItem = isEdit
       ? state.expenses.find((item) => item.id === state.editingExpenseId)
@@ -5067,6 +5171,9 @@
       } catch (err) {
         showMessage(tr(`ซิงค์รายการขึ้น Cloud ไม่สำเร็จ: ${err.message}`, `Failed to sync expense: ${err.message}`));
       }
+    }
+    } finally {
+      state.isSavingExpense = false;
     }
   }
 
@@ -5652,10 +5759,10 @@
 
       const sub = document.createElement("div");
       sub.className = "row-sub";
-      const datePart = trip.date ? `${trip.date} · ` : "";
+      const datePart = formatTripCardDate(trip) ? `${formatTripCardDate(trip)} · ` : "";
       sub.textContent = tr(
         `${datePart}${trip.members.length} คน · ${expCount} รายการ · ฿${formatAmount(total)}`,
-        `${datePart}${trip.members.length} people · ${expCount} items · ฿${formatAmount(total)}`
+        `${datePart}${pluralEn(trip.members.length, "person", "people")} · ${pluralEn(expCount, "item")} · ฿${formatAmount(total)}`
       );
 
       main.appendChild(title);
@@ -6689,6 +6796,12 @@
             }
           }
           const prev = state.settlementStatus[sKey] || {};
+          const matchingTransfer = state.settlements.find(
+            (t) => settlementKeyFor(t.fromMember.id, t.toMember.id) === sKey
+          );
+          const paidAmountVal = matchingTransfer
+            ? Number(Number(matchingTransfer.amount || 0).toFixed(2))
+            : prev.paidAmount;
           const me = getCurrentUserMeta();
           let updatedStatus = {
             ...state.settlementStatus,
@@ -6696,6 +6809,7 @@
               ...prev,
               paid: true,
               paidAtMs: Date.now(),
+              ...(typeof paidAmountVal === "number" ? { paidAmount: paidAmountVal } : {}),
               slipUrl,
               updatedByName: me.name || ""
             }
@@ -6713,6 +6827,7 @@
                   ...prev,
                   paid: true,
                   paidAtMs: Date.now(),
+                  ...(typeof paidAmountVal === "number" ? { paidAmount: paidAmountVal } : {}),
                   slipUrl: prev.slipUrl || null,
                   updatedByName: me.name || ""
                 }

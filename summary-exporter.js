@@ -338,7 +338,7 @@
       const amtText = `฿${helpers.formatAmount(transfer.amount)}`;
       mCtx.font = transferAmtFont;
       const amtWidth = mCtx.measureText(amtText).width;
-      const avatarsBlockW = 58 + 44 + 58 + 20;
+      const avatarsBlockW = 58 + 56 + 58 + 20;
       const innerWidth = CONTENT_WIDTH - 56;
       const textWidth = Math.max(180, innerWidth - avatarsBlockW - amtWidth - 20);
       const lineText = tr(
@@ -910,7 +910,7 @@
 
     drawAvatar(ctx, row.transfer.fromMember, fromCx, avatarCy, avatarRadius, helpers, avatarImageMap);
 
-    const arrowCx = fromCx + avatarRadius + 22;
+    const arrowCx = fromCx + avatarRadius + 28;
     ctx.save();
     ctx.font = makeFont(700, 32);
     ctx.fillStyle = "#94A3B8";
@@ -919,7 +919,7 @@
     ctx.fillText("→", arrowCx, avatarCy);
     ctx.restore();
 
-    const toCx = arrowCx + 22 + avatarRadius;
+    const toCx = arrowCx + 28 + avatarRadius;
     drawAvatar(ctx, row.transfer.toMember, toCx, avatarCy, avatarRadius, helpers, avatarImageMap);
 
     const textStartX = toCx + avatarRadius + 20;
