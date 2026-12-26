@@ -1575,6 +1575,7 @@ html[data-auth-hint="cloud"] #userProfileWrap {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  padding-bottom: var(--kb-inset, 0px);
   overscroll-behavior-y: contain;
   animation: fadeIn 0.18s ease-out;
 }
@@ -1609,6 +1610,7 @@ html[data-auth-hint="cloud"] #userProfileWrap {
   width: 100%;
   max-width: 560px;
   max-height: 92vh;
+  max-height: calc(92dvh - var(--kb-inset, 0px));
   background: var(--surface);
   color: var(--on-surface);
   border-top-left-radius: 28px;
@@ -2926,6 +2928,41 @@ body.is-readonly .main-content {
 
 .field-clear-btn .material-symbols-rounded {
   font-size: 18px;
+}
+
+.field-done-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--on-primary);
+  flex-shrink: 0;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.field-done-btn:active {
+  transform: scale(0.92);
+}
+
+.field-done-btn .material-symbols-rounded {
+  font-size: 18px;
+}
+
+.amount-field:focus-within .field-done-btn {
+  display: inline-flex;
+}
+
+#expenseAmountInput::-webkit-outer-spin-button,
+#expenseAmountInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+#expenseAmountInput {
+  -moz-appearance: textfield;
 }
 
 .icon-outlined-btn {

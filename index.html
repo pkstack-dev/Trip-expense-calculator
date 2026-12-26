@@ -61,7 +61,7 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261226_12" />
+  <link rel="stylesheet" href="./styles.css?v=20261227_1" />
 </head>
 <body>
   <div class="app-shell">
@@ -656,7 +656,7 @@
             <span class="material-symbols-rounded field-icon">person</span>
             <div class="field-inner">
               <span class="field-label" data-en="Name / Group">ชื่อเพื่อน / กลุ่ม</span>
-              <input type="text" id="addMemberName" placeholder="เช่น นัท, คู่บอย-แก้ม" data-en-placeholder="e.g., Alex, Sam &amp; Pat" autocomplete="off" />
+              <input type="text" id="addMemberName" placeholder="เช่น นัท, คู่บอย-แก้ม" data-en-placeholder="e.g., Alex, Sam &amp; Pat" autocomplete="off" enterkeyhint="next" />
             </div>
           </label>
 
@@ -664,7 +664,7 @@
             <span class="material-symbols-rounded field-icon">account_balance_wallet</span>
             <div class="field-inner">
               <span class="field-label" data-en="PromptPay (optional)">พร้อมเพย์ (ไม่บังคับ)</span>
-              <input type="tel" id="addMemberPromptPay" placeholder="เบอร์โทร หรือเลขบัตรประชาชน" data-en-placeholder="Phone number or National ID" autocomplete="off" />
+              <input type="tel" id="addMemberPromptPay" placeholder="เบอร์โทร หรือเลขบัตรประชาชน" data-en-placeholder="Phone number or National ID" autocomplete="off" enterkeyhint="done" />
             </div>
           </label>
 
@@ -740,7 +740,7 @@
             <span class="material-symbols-rounded field-icon">person</span>
             <div class="field-inner">
               <span class="field-label" data-en="Name">ชื่อ</span>
-              <input type="text" id="editMemberName" autocomplete="off" />
+              <input type="text" id="editMemberName" autocomplete="off" enterkeyhint="next" />
             </div>
           </label>
 
@@ -748,7 +748,7 @@
             <span class="material-symbols-rounded field-icon">account_balance_wallet</span>
             <div class="field-inner">
               <span class="field-label" data-en="PromptPay">พร้อมเพย์</span>
-              <input type="tel" id="editMemberPromptPay" placeholder="เบอร์โทร หรือเลขบัตรประชาชน" data-en-placeholder="Phone number or National ID" autocomplete="off" />
+              <input type="tel" id="editMemberPromptPay" placeholder="เบอร์โทร หรือเลขบัตรประชาชน" data-en-placeholder="Phone number or National ID" autocomplete="off" enterkeyhint="done" />
             </div>
           </label>
 
@@ -811,7 +811,7 @@
           <label class="app-textfield">
             <div class="field-inner">
               <span class="field-label" data-en="Expense title">ชื่อรายการ</span>
-              <input type="text" id="expenseTitleInput" placeholder="เช่น ค่าอาหาร, ค่าน้ำมัน, ที่พัก" data-en-placeholder="e.g., Dinner, Gas, Hotel" autocomplete="off" />
+              <input type="text" id="expenseTitleInput" placeholder="เช่น ค่าอาหาร, ค่าน้ำมัน, ที่พัก" data-en-placeholder="e.g., Dinner, Gas, Hotel" autocomplete="off" enterkeyhint="next" />
             </div>
           </label>
 
@@ -819,8 +819,11 @@
             <label class="app-textfield amount-field">
               <div class="field-inner">
                 <span class="field-label" data-en="Amount (฿)">จำนวนเงิน (฿)</span>
-                <input type="number" id="expenseAmountInput" placeholder="0.00" step="any" min="0" inputmode="decimal" />
+                <input type="number" id="expenseAmountInput" placeholder="0.00" step="any" min="0" inputmode="decimal" enterkeyhint="done" />
               </div>
+              <button type="button" id="btnAmountDone" class="field-done-btn" title="เสร็จสิ้น" aria-label="เสร็จสิ้น" data-en-title="Done" data-en-aria="Done">
+                <span class="material-symbols-rounded">check</span>
+              </button>
             </label>
 
             <label class="date-picker-chip" title="เลือกวันที่" data-en-title="Select date">
@@ -1461,7 +1464,7 @@
   <script defer src="./i18n.js?v=20261226_1"></script>
   <script defer src="./calculator.js?v=20261225_1"></script>
   <script defer src="./summary-exporter.js?v=20261226_2"></script>
-  <script defer src="./app.js?v=20261226_12"></script>
+  <script defer src="./app.js?v=20261227_1"></script>
   <script>
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       window.addEventListener("load", function () {

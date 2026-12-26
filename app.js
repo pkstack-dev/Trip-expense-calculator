@@ -1219,6 +1219,7 @@
     expenseCategoryPresets: document.getElementById("expenseCategoryPresets"),
     expenseTitleInput: document.getElementById("expenseTitleInput"),
     expenseAmountInput: document.getElementById("expenseAmountInput"),
+    btnAmountDone: document.getElementById("btnAmountDone"),
     expenseDateDisplay: document.getElementById("expenseDateDisplay"),
     expenseDateInput: document.getElementById("expenseDateInput"),
     expensePayerChips: document.getElementById("expensePayerChips"),
@@ -5787,7 +5788,14 @@
       inp.min = "0";
       inp.step = "any";
       inp.inputMode = "decimal";
+      inp.setAttribute("enterkeyhint", "done");
       inp.disabled = isReadOnly;
+      inp.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          inp.blur();
+        }
+      });
       if (mode === "exact") {
         inp.dataset.exactInput = id;
         inp.placeholder = getSuggestedExactPlaceholder(idx, participantIds.length, billAmt);
@@ -7690,9 +7698,55 @@
       renderCategoryPresetSelection();
       validateExpenseSheetForm();
     });
+    dom.expenseTitleInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        dom.expenseAmountInput?.focus();
+      }
+    });
     dom.expenseAmountInput.addEventListener("input", () => {
       updateCustomSplitSummaryOnly();
       validateExpenseSheetForm();
+    });
+    dom.expenseAmountInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        dom.expenseAmountInput.blur();
+      }
+    });
+    if (dom.btnAmountDone) {
+      dom.btnAmountDone.addEventListener("mousedown", (ev) => {
+        ev.preventDefault();
+      });
+      dom.btnAmountDone.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        dom.expenseAmountInput?.blur();
+      });
+    }
+    dom.addMemberName?.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        dom.addMemberPromptPay?.focus();
+      }
+    });
+    dom.addMemberPromptPay?.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        dom.addMemberPromptPay.blur();
+      }
+    });
+    dom.editMemberName?.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        dom.editMemberPromptPay?.focus();
+      }
+    });
+    dom.editMemberPromptPay?.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        dom.editMemberPromptPay.blur();
+      }
     });
     dom.expenseDateInput.addEventListener("click", () => {
       if (typeof dom.expenseDateInput.showPicker === "function") {
@@ -8206,6 +8260,50 @@
     });
 
     setupSheetGesturesAndHistory();
+    setupMobileKeyboardHandling();
+  }
+
+  function setupMobileKeyboardHandling() {
+    // 1. Track virtual keyboard inset via visualViewport so bottom sheets lift above the keyboard
+    const syncKeyboardInset = () => {
+      const vv = window.visualViewport;
+      if (!vv) return;
+      const kbHeight = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      document.documentElement.style.setProperty(
+        "--kb-inset",
+        kbHeight > 80 ? `${kbHeight}px` : "0px"
+      );
+    };
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncKeyboardInset);
+      window.visualViewport.addEventListener("scroll", syncKeyboardInset);
+    }
+
+    // 2. Auto-scroll focused input inside bottom sheets into clear view above the keyboard
+    document.addEventListener("focusin", (ev) => {
+      const target = ev.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (!target.matches("input, textarea, select")) return;
+      if (!target.closest(".bottom-sheet")) return;
+      setTimeout(() => {
+        try {
+          target.scrollIntoView({ block: "center", behavior: "smooth" });
+        } catch (_) {}
+      }, 150);
+    });
+
+    // 3. Tapping non-interactive space inside a bottom sheet dismisses the mobile keyboard (helpful on iOS decimalPad)
+    document.querySelectorAll(".sheet-body").forEach((sheetBody) => {
+      sheetBody.addEventListener("click", (ev) => {
+        const active = document.activeElement;
+        if (!(active instanceof HTMLElement) || !active.matches("input, textarea")) return;
+        const t = ev.target;
+        if (t instanceof HTMLElement && t.closest("input, textarea, select, button, label, a")) {
+          return;
+        }
+        active.blur();
+      });
+    });
   }
 
   function setupSheetGesturesAndHistory() {
