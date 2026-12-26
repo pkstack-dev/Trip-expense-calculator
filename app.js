@@ -84,6 +84,8 @@
         }
 
         if (currentUser && db) {
+          state.cloudHistoryLoaded = false;
+          state.sharedTripsLoaded = false;
           const historyRef = db
             .collection("users")
             .doc(currentUser.uid)
@@ -100,6 +102,7 @@
                   loaded.push(normalizeCloudTripDoc(docSnap.id, data));
                 });
                 state.cloudTrips = loaded;
+                state.cloudHistoryLoaded = true;
                 if (state.olderCloudTrips.length === 0) {
                   state.hasMoreCloudTrips = snapshot.docs.length >= CLOUD_TRIPS_PAGE_SIZE;
                   state.lastCloudTripDoc =
@@ -148,6 +151,10 @@
               },
               (err) => {
                 console.warn("History listener warning:", err);
+                state.cloudHistoryLoaded = true;
+                if (state.showHomeView) {
+                  renderHomeView();
+                }
               }
             );
 
@@ -163,6 +170,7 @@
                 });
                 loaded.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
                 state.sharedTrips = loaded;
+                state.sharedTripsLoaded = true;
                 updateQuickActionCounts();
                 if (!dom.sheetCloudTrips.classList.contains("hidden")) {
                   renderCloudTripsList();
@@ -173,6 +181,10 @@
               },
               (err) => {
                 console.warn("Shared trips listener warning:", err);
+                state.sharedTripsLoaded = true;
+                if (state.showHomeView) {
+                  renderHomeView();
+                }
               }
             );
 
@@ -235,6 +247,8 @@
           state.olderCloudTrips = [];
           state.lastCloudTripDoc = null;
           state.hasMoreCloudTrips = false;
+          state.cloudHistoryLoaded = false;
+          state.sharedTripsLoaded = false;
           state.sharedTrips = [];
           state.sharedTripMeta = null;
           state.friendBook = loadLocalFriendBook();
@@ -866,6 +880,8 @@
     olderCloudTrips: [],
     lastCloudTripDoc: null,
     hasMoreCloudTrips: false,
+    cloudHistoryLoaded: false,
+    sharedTripsLoaded: false,
     sharedTrips: [],
     pendingJoin: parseJoinParamsFromUrl(),
     isLoadingCloud: false,
@@ -2188,9 +2204,10 @@
       const nowMs = Date.now();
 
       const tripRef = db.collection("sharedTrips").doc();
-      const batch = db.batch();
 
-      batch.set(tripRef, {
+      // Step 1: Write parent sharedTrips document FIRST so Firestore Security Rules'
+      // get(/sharedTrips/{tripId}) finds ownerUid == request.auth.uid when creating expenses.
+      await tripRef.set({
         tripName: finalTripName,
         date: new Date().toLocaleString("th-TH"),
         ownerUid: me.uid,
@@ -2220,38 +2237,47 @@
         updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
       });
 
-      state.expenses.forEach((exp) => {
-        const expRef = tripRef.collection("expenses").doc(exp.id);
-        batch.set(expRef, {
-          id: exp.id,
-          title: exp.title,
-          amount: Number(exp.amount || 0),
-          dateMillis: exp.dateMillis,
-          date: toIsoDateString(exp.dateMillis),
-          payerId: exp.payerId,
-          participantIds: exp.participantIds || [],
-          splitMode:
-            exp.splitMode === "exact" || exp.splitMode === "shares"
-              ? exp.splitMode
-              : "headcount",
-          splitValues:
-            exp.splitValues && typeof exp.splitValues === "object"
-              ? exp.splitValues
-              : {},
-          category: exp.category || "",
-          receiptUrl: normalizeReceiptDataUrl(exp.receiptImageBase64),
-          createdByUid: exp.createdByUid || me.uid,
-          createdByName: exp.createdByName || me.name,
-          createdByEmail: exp.createdByEmail || me.email,
-          createdByAvatar: exp.createdByAvatar || me.avatarUrl,
-          createdAtMs: exp.createdAtMs || exp.dateMillis || nowMs,
-          createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
-          updatedAtMs: nowMs,
-          updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      // Step 2: Now write expenses subcollection in chunked batches (max 450 docs/batch).
+      const BATCH_LIMIT = 450;
+      for (let offset = 0; offset < state.expenses.length; offset += BATCH_LIMIT) {
+        const expBatch = db.batch();
+        const chunk = state.expenses.slice(offset, offset + BATCH_LIMIT);
+        chunk.forEach((exp) => {
+          const expRef = tripRef.collection("expenses").doc(exp.id);
+          const expPayload = {
+            id: exp.id,
+            title: exp.title,
+            amount: Number(exp.amount || 0),
+            dateMillis: exp.dateMillis,
+            date: toIsoDateString(exp.dateMillis),
+            payerId: exp.payerId,
+            participantIds: exp.participantIds || [],
+            splitMode:
+              exp.splitMode === "exact" || exp.splitMode === "shares"
+                ? exp.splitMode
+                : "headcount",
+            splitValues:
+              exp.splitValues && typeof exp.splitValues === "object"
+                ? exp.splitValues
+                : {},
+            category: exp.category || "",
+            receiptUrl: normalizeReceiptDataUrl(exp.receiptImageBase64),
+            createdByUid: me.uid,
+            createdByName: exp.createdByName || me.name,
+            createdByEmail: exp.createdByEmail || me.email,
+            createdByAvatar: exp.createdByAvatar || me.avatarUrl,
+            createdAtMs: exp.createdAtMs || exp.dateMillis || nowMs,
+            createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
+            updatedAtMs: nowMs,
+            updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+          };
+          if (estimateUtf8Bytes(expPayload) > FIRESTORE_SAFE_DOC_BYTES) {
+            expPayload.receiptUrl = null;
+          }
+          expBatch.set(expRef, expPayload);
         });
-      });
-
-      await batch.commit();
+        await expBatch.commit();
+      }
 
       state.tripId = "";
       state.sharedTripId = tripRef.id;
@@ -3011,6 +3037,10 @@
     if (!dom.homeView) return;
     const user = state.currentUser;
     const isSignedIn = Boolean(user);
+    const expectingCloudUser = Boolean(user || (!state.authResolved && state.authHint));
+    const isLoadingCloudLatest =
+      expectingCloudUser &&
+      (!state.authResolved || !state.cloudHistoryLoaded || !state.sharedTripsLoaded);
     const combined = isSignedIn ? getCombinedSortedCloudTrips() : [];
     const latestCloud = combined[0] || null;
     const hasDraftContent =
@@ -3022,7 +3052,9 @@
       hasDraftContent && !state.tripId && !state.sharedTripId;
 
     let latestSource = null;
-    if (!isSignedIn) {
+    if (isLoadingCloudLatest && !latestCloud) {
+      latestSource = { type: "loading" };
+    } else if (!isSignedIn) {
       if (hasDraftContent) latestSource = { type: "draft" };
     } else if (!latestCloud) {
       if (hasDraftContent) latestSource = { type: "draft" };
@@ -3068,10 +3100,25 @@
     dom.homeEmptyStartCard.classList.toggle("hidden", hasLatest);
 
     if (hasLatest) {
+      const isLoading = latestSource.type === "loading";
+      dom.homeLatestCard.classList.toggle("is-loading", isLoading);
+      if (dom.btnHomeContinueLatest) {
+        dom.btnHomeContinueLatest.disabled = isLoading;
+      }
+
       let badgeText = "Cloud";
       let badgeClass = "";
       let dotColor = "var(--primary)";
-      if (latestSource.type === "cloud") {
+      if (isLoading) {
+        dom.homeLatestSectionLabel.textContent = tr("กำลังโหลดทริปล่าสุด", "Loading latest trip");
+        dom.homeLatestTitle.textContent = tr("กำลังซิงค์ข้อมูลจาก Cloud...", "Syncing from Cloud...");
+        dom.homeLatestMeta.textContent = tr("โปรดรอสักครู่", "Please wait a moment");
+        dom.homeLatestTotal.textContent = "…";
+        badgeText = tr("กำลังโหลด", "Loading");
+        badgeClass = "is-loading";
+        dotColor = "var(--outline)";
+        dom.btnHomeContinueLatest.onclick = null;
+      } else if (latestSource.type === "cloud") {
         const t = latestSource.trip;
         const isShared = Boolean(t.isShared);
         const isOwner = isShared && t.ownerUid === user?.uid;
@@ -3131,12 +3178,18 @@
       dom.homeLatestBadge.className = `home-status-pill ${badgeClass}`.trim();
       dom.homeLatestDot.style.background = dotColor;
 
-      dom.homeHistorySub.textContent = isSignedIn
+      dom.homeHistorySub.textContent = isLoading
+        ? tr("กำลังโหลด...", "Loading...")
+        : isSignedIn
         ? combined.length > 0
           ? tr(`ดูทั้งหมด ${combined.length} ทริป`, `View all ${combined.length} trips`)
           : tr("ยังไม่มีประวัติ", "No history yet")
         : tr("เข้าสู่ระบบเพื่อดู", "Sign in to view");
     } else {
+      dom.homeLatestCard.classList.remove("is-loading");
+      if (dom.btnHomeContinueLatest) {
+        dom.btnHomeContinueLatest.disabled = false;
+      }
       dom.homeEmptySecondaryIcon.textContent = isSignedIn ? "history" : "login";
       dom.homeEmptySecondaryText.textContent = isSignedIn
         ? tr("ตรวจสอบประวัติทริปบน Cloud", "Check Cloud trip history")
@@ -6066,6 +6119,8 @@
         state.olderCloudTrips = [];
         state.lastCloudTripDoc = null;
         state.hasMoreCloudTrips = false;
+        state.cloudHistoryLoaded = false;
+        state.sharedTripsLoaded = false;
         state.sharedTrips = [];
         state.sharedTripMeta = null;
         renderProfileHeader();

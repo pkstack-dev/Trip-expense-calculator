@@ -3489,6 +3489,27 @@ html[data-auth-hint="cloud"] #userProfileWrap {
   color: #FCD34D;
 }
 
+.home-status-pill.is-loading {
+  background: var(--surface-variant);
+  color: var(--on-surface-variant);
+}
+
+.home-latest-card.is-loading .home-latest-dot {
+  animation: pulseLoading 1.1s ease-in-out infinite;
+}
+
+.home-latest-card.is-loading .home-latest-title,
+.home-latest-card.is-loading .home-latest-meta,
+.home-latest-card.is-loading .home-latest-total {
+  opacity: 0.6;
+  animation: pulseLoading 1.3s ease-in-out infinite;
+}
+
+@keyframes pulseLoading {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
+
 .home-latest-info {
   display: flex;
   flex-direction: column;
