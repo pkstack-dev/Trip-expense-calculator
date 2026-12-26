@@ -1682,6 +1682,10 @@ html[data-auth-hint="cloud"] #userProfileWrap {
   gap: 14px;
 }
 
+.sheet-body > :not(.sheet-scroll-list) {
+  flex-shrink: 0;
+}
+
 .sheet-header {
   display: flex;
   flex-direction: column;
@@ -1893,6 +1897,7 @@ html[data-auth-hint="cloud"] #userProfileWrap {
   gap: 8px;
   overflow-x: auto;
   padding: 2px 0;
+  flex-shrink: 0;
   scrollbar-width: none;
 }
 
@@ -4239,6 +4244,7 @@ body.is-readonly .main-content {
   gap: 6px;
   overflow-x: auto;
   padding-bottom: 2px;
+  flex-shrink: 0;
   scrollbar-width: none;
 }
 
