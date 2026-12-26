@@ -855,8 +855,26 @@
     } catch (_) {}
   }
 
+  function hasTripContent(t) {
+    if (!t) return false;
+    return (
+      (Array.isArray(t.members) && t.members.length > 0) ||
+      (Array.isArray(t.expenses) && t.expenses.length > 0) ||
+      Boolean(t.tripId) ||
+      Boolean(t.sharedTripId)
+    );
+  }
+
   function saveActiveDraft(options = {}) {
     try {
+      const force = Boolean(options && options.force);
+      const currentHasContent = hasTripContent(state);
+      if (!force && !currentHasContent) {
+        const existing = loadActiveDraft();
+        if (hasTripContent(existing)) {
+          return;
+        }
+      }
       const keepTs = Boolean(options && options.keepTimestamp);
       const nextTs = keepTs ? state.draftUpdatedAtMs : Date.now();
       state.draftUpdatedAtMs = nextTs;
@@ -1573,10 +1591,11 @@
   function recalculateState(options = {}) {
     const skipAutoSync = Boolean(options && options.skipAutoSync);
     const skipDraftSave = Boolean(options && options.skipDraftSave);
+    const forceDraftSave = Boolean(options && options.forceDraftSave);
     state.balances = calculateBalances(state.members, state.expenses);
     state.settlements = calculateSettlements(state.balances);
     if (!skipDraftSave) {
-      saveActiveDraft({ keepTimestamp: skipAutoSync });
+      saveActiveDraft({ keepTimestamp: skipAutoSync, force: forceDraftSave });
     }
     renderAll();
     if (!skipAutoSync) {
@@ -6102,12 +6121,29 @@
     // Home View Navigation & Controls
     if (dom.btnBackToHome) {
       dom.btnBackToHome.addEventListener("click", () => {
-        if ((state.tripName || "").trim()) {
-          commitTripName();
-        }
-        if (cloudAutoSyncTimer && !isSharedTripActive() && state.tripId && (state.tripName || "").trim()) {
-          cancelCloudAutoSync();
-          saveTripToCloud({ silent: true });
+        if (hasTripContent(state)) {
+          if ((state.tripName || "").trim()) {
+            commitTripName();
+          }
+          if (cloudAutoSyncTimer && !isSharedTripActive() && state.tripId && (state.tripName || "").trim()) {
+            cancelCloudAutoSync();
+            saveTripToCloud({ silent: true });
+          }
+        } else {
+          // Restore previous saved local draft if the user backed out of an empty "New Trip"
+          const diskDraft = loadActiveDraft();
+          if (hasTripContent(diskDraft)) {
+            state.tripId = diskDraft.tripId || "";
+            state.sharedTripId = diskDraft.sharedTripId || "";
+            state.tripName = diskDraft.tripName || defaultTripName();
+            state.members = Array.isArray(diskDraft.members) ? diskDraft.members : [];
+            state.expenses = Array.isArray(diskDraft.expenses) ? diskDraft.expenses : [];
+            state.settlementStatus =
+              diskDraft.settlementStatus && typeof diskDraft.settlementStatus === "object"
+                ? diskDraft.settlementStatus
+                : {};
+            state.draftUpdatedAtMs = Number(diskDraft.updatedAtMs) || 0;
+          }
         }
         setView(true);
       });
@@ -6343,7 +6379,7 @@
       if (dom.btnClearExpenseSearch) dom.btnClearExpenseSearch.classList.add("hidden");
       dom.tripNameInput.value = state.tripName;
       dom.dialogNewTripConfirm.classList.add("hidden");
-      recalculateState({ skipAutoSync: true });
+      recalculateState({ skipAutoSync: true, forceDraftSave: true });
       showMessage(tr("ล้างข้อมูลปัจจุบันเรียบร้อยแล้ว", "Started a fresh trip."));
     });
 

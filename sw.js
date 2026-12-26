@@ -5,7 +5,7 @@
  * - Cache-First for static assets (icons, vendor libs)
  * - Strictly ignores Firebase / external cross-origin API calls
  */
-const CACHE_NAME = "trip-calc-v20261226-2";
+const CACHE_NAME = "trip-calc-v20261226-3";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
