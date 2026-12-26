@@ -2980,6 +2980,17 @@ html[data-auth-hint="cloud"] #userProfileWrap {
   outline: none;
 }
 
+.custom-split-input::placeholder {
+  color: #94A3B8;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+[data-theme="dark"] .custom-split-input::placeholder {
+  color: rgba(209, 219, 232, 0.45);
+  font-weight: 400;
+}
+
 .custom-split-input:focus {
   border-color: var(--primary);
 }

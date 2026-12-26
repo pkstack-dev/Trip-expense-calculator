@@ -946,7 +946,8 @@
     expenseFormPayerId: "",
     expenseFormParticipants: new Set(),
     expenseFormSplitMode: "headcount",
-    expenseFormSplitValues: {},
+    expenseFormExactValues: {},
+    expenseFormShareValues: {},
     expenseFormCategory: "",
     expenseFormReceiptDataUrl: null,
     expenseFormReceiptFile: null,
@@ -4683,14 +4684,19 @@
         editingExpense.splitMode === "exact" || editingExpense.splitMode === "shares"
           ? editingExpense.splitMode
           : "headcount";
-      state.expenseFormSplitValues =
+      const loadedValues =
         editingExpense.splitValues && typeof editingExpense.splitValues === "object"
           ? { ...editingExpense.splitValues }
           : {};
+      state.expenseFormExactValues =
+        state.expenseFormSplitMode === "exact" ? loadedValues : {};
+      state.expenseFormShareValues =
+        state.expenseFormSplitMode === "shares" ? loadedValues : {};
     } else {
       state.expenseFormParticipants = new Set(state.members.map((m) => m.id));
       state.expenseFormSplitMode = "headcount";
-      state.expenseFormSplitValues = {};
+      state.expenseFormExactValues = {};
+      state.expenseFormShareValues = {};
     }
 
     state.expenseFormReceiptDataUrl = isEdit
@@ -4788,9 +4794,6 @@
           state.expenseFormParticipants.delete(member.id);
         } else {
           state.expenseFormParticipants.add(member.id);
-          if (state.expenseFormSplitMode === "shares" && !(Number(state.expenseFormSplitValues[member.id]) > 0)) {
-            state.expenseFormSplitValues[member.id] = Math.max(1, Number(member.headcount) || 1);
-          }
         }
         renderExpenseEditorParticipantChips();
         renderCustomSplitSection();
@@ -4821,14 +4824,50 @@
     );
   }
 
+  function getDefaultShareWeight(member) {
+    return Math.max(1, Number(member?.headcount) || 1);
+  }
+
+  function getEffectiveExactValue(id) {
+    const raw = state.expenseFormExactValues[id];
+    if (raw === undefined || raw === null || raw === "") return 0;
+    const num = Number(raw);
+    return Number.isFinite(num) && num > 0 ? num : 0;
+  }
+
+  function getEffectiveShareValue(id, memberMap) {
+    const raw = state.expenseFormShareValues[id];
+    if (raw !== undefined && raw !== null && raw !== "") {
+      const num = Number(raw);
+      return Number.isFinite(num) && num > 0 ? num : 0;
+    }
+    return getDefaultShareWeight(memberMap?.get(id));
+  }
+
+  function getSuggestedExactPlaceholder(idx, count, billAmt) {
+    if (!Number.isFinite(billAmt) || billAmt <= 0 || count <= 0) return "0.00";
+    const base = Math.floor((billAmt / count) * 100) / 100;
+    const remainder = Math.round((billAmt - base * count) * 100) / 100;
+    const val = idx === 0 ? Math.round((base + remainder) * 100) / 100 : base;
+    return val % 1 === 0 ? String(val) : val.toFixed(2);
+  }
+
   function updateCustomSplitSummaryOnly() {
     if (!dom.customSplitSummary) return;
     const mode = state.expenseFormSplitMode;
     const billAmt = parseFloat(dom.expenseAmountInput.value) || 0;
     const participantIds = Array.from(state.expenseFormParticipants);
+    const memberMap = new Map(state.members.map((m) => [m.id, m]));
     if (mode === "exact") {
+      // Keep suggested equal-amount placeholders fresh when bill total changes
+      participantIds.forEach((id, idx) => {
+        const inpEl = dom.customSplitInputsList?.querySelector(`[data-exact-input="${id}"]`);
+        if (inpEl) {
+          inpEl.placeholder = getSuggestedExactPlaceholder(idx, participantIds.length, billAmt);
+        }
+      });
       const assigned = participantIds.reduce(
-        (sum, id) => sum + Math.max(0, Number(state.expenseFormSplitValues[id]) || 0),
+        (sum, id) => sum + getEffectiveExactValue(id),
         0
       );
       const diff = billAmt - assigned;
@@ -4859,7 +4898,7 @@
       }
     } else if (mode === "shares") {
       const totalShares = participantIds.reduce(
-        (sum, id) => sum + Math.max(0, Number(state.expenseFormSplitValues[id]) || 0),
+        (sum, id) => sum + getEffectiveShareValue(id, memberMap),
         0
       );
       if (totalShares <= 0) {
@@ -4879,7 +4918,7 @@
       participantIds.forEach((id) => {
         const prevEl = dom.customSplitInputsList?.querySelector(`[data-share-preview="${id}"]`);
         if (prevEl) {
-          const w = Math.max(0, Number(state.expenseFormSplitValues[id]) || 0);
+          const w = getEffectiveShareValue(id, memberMap);
           prevEl.textContent =
             billAmt > 0 && totalShares > 0
               ? `฿${formatAmount(billAmt * (w / totalShares))}`
@@ -4899,12 +4938,12 @@
       let remainder = Math.round((billAmt - base * ids.length) * 100) / 100;
       ids.forEach((id, idx) => {
         const val = idx === 0 ? Math.round((base + remainder) * 100) / 100 : base;
-        state.expenseFormSplitValues[id] = val;
+        state.expenseFormExactValues[id] = billAmt > 0 ? val : "";
       });
     } else if (mode === "shares") {
       ids.forEach((id) => {
         const m = state.members.find((mem) => mem.id === id);
-        state.expenseFormSplitValues[id] = Math.max(1, Number(m?.headcount) || 1);
+        state.expenseFormShareValues[id] = getDefaultShareWeight(m);
       });
     }
     renderCustomSplitSection();
@@ -4929,18 +4968,21 @@
     dom.customSplitHelpText.textContent =
       mode === "exact"
         ? tr("ระบุยอดเงิน (฿) ของแต่ละคนให้ครบยอดรวมบิล", "Enter each person's exact amount (฿) to match the bill total")
-        : tr("ระบุจำนวนหุ้น/สัดส่วนของแต่ละคน (เช่น 1, 2, 0.5)", "Enter each person's share weight (e.g., 1, 2, 0.5)");
+        : tr("ระบุจำนวนหุ้น/สัดส่วนของแต่ละคน (เว้นว่าง = ใช้ค่าเทาเริ่มต้น)", "Enter each person's share weight (blank = uses gray default)");
     dom.btnSplitEvenly.classList.toggle("hidden", isReadOnly);
+    dom.btnSplitEvenly.textContent =
+      mode === "exact"
+        ? tr("แบ่งเท่าๆ กัน", "Split evenly")
+        : tr("ใช้ค่าเริ่มต้น", "Reset defaults");
     dom.customSplitInputsList.innerHTML = "";
 
+    const billAmt = parseFloat(dom.expenseAmountInput.value) || 0;
     const memberMap = new Map(state.members.map((m) => [m.id, m]));
-    participantIds.forEach((id) => {
+    const activeMap = mode === "exact" ? state.expenseFormExactValues : state.expenseFormShareValues;
+
+    participantIds.forEach((id, idx) => {
       const m = memberMap.get(id);
       if (!m) return;
-      if (state.expenseFormSplitValues[id] === undefined) {
-        state.expenseFormSplitValues[id] =
-          mode === "shares" ? Math.max(1, Number(m.headcount) || 1) : 0;
-      }
 
       const row = document.createElement("div");
       row.className = "custom-split-row";
@@ -4964,12 +5006,23 @@
       inp.step = "any";
       inp.inputMode = "decimal";
       inp.disabled = isReadOnly;
-      inp.placeholder = mode === "exact" ? "0.00" : "1";
-      const val = state.expenseFormSplitValues[id];
+      if (mode === "exact") {
+        inp.dataset.exactInput = id;
+        inp.placeholder = getSuggestedExactPlaceholder(idx, participantIds.length, billAmt);
+      } else {
+        inp.dataset.shareInput = id;
+        inp.placeholder = String(getDefaultShareWeight(m));
+      }
+      const val = activeMap[id];
       inp.value = val !== undefined && val !== null && val !== "" ? String(val) : "";
       inp.addEventListener("input", () => {
-        const parsed = parseFloat(inp.value);
-        state.expenseFormSplitValues[id] = isNaN(parsed) ? 0 : Math.max(0, parsed);
+        const rawStr = inp.value.trim();
+        if (rawStr === "") {
+          delete activeMap[id];
+        } else {
+          const parsed = parseFloat(rawStr);
+          activeMap[id] = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+        }
         updateCustomSplitSummaryOnly();
         validateExpenseSheetForm();
       });
@@ -4988,16 +5041,17 @@
     const title = dom.expenseTitleInput.value.trim();
     const amount = parseFloat(dom.expenseAmountInput.value);
     const participantIds = Array.from(state.expenseFormParticipants);
+    const memberMap = new Map(state.members.map((m) => [m.id, m]));
     let splitValid = true;
-    if (state.expenseFormSplitMode === "exact" && participantIds.length > 0 && !isNaN(amount) && amount > 0) {
+    if (state.expenseFormSplitMode === "exact" && participantIds.length > 0 && Number.isFinite(amount) && amount > 0) {
       const assigned = participantIds.reduce(
-        (sum, id) => sum + Math.max(0, Number(state.expenseFormSplitValues[id]) || 0),
+        (sum, id) => sum + getEffectiveExactValue(id),
         0
       );
       splitValid = Math.abs(amount - assigned) <= 0.05;
     } else if (state.expenseFormSplitMode === "shares" && participantIds.length > 0) {
       const totalShares = participantIds.reduce(
-        (sum, id) => sum + Math.max(0, Number(state.expenseFormSplitValues[id]) || 0),
+        (sum, id) => sum + getEffectiveShareValue(id, memberMap),
         0
       );
       splitValid = totalShares > 0;
@@ -5110,9 +5164,14 @@
         ? state.expenseFormSplitMode
         : "headcount";
     const splitValues = {};
-    if (splitMode !== "headcount") {
+    const memberMapForSave = new Map(state.members.map((m) => [m.id, m]));
+    if (splitMode === "exact") {
       participantIds.forEach((id) => {
-        splitValues[id] = Math.max(0, Number(state.expenseFormSplitValues[id]) || 0);
+        splitValues[id] = getEffectiveExactValue(id);
+      });
+    } else if (splitMode === "shares") {
+      participantIds.forEach((id) => {
+        splitValues[id] = getEffectiveShareValue(id, memberMapForSave);
       });
     }
 
@@ -6741,11 +6800,6 @@
           if (getExpenseFormReadOnlyFlag()) return;
           const nextMode = btn.dataset.splitMode || "headcount";
           state.expenseFormSplitMode = nextMode;
-          if (nextMode === "exact" || nextMode === "shares") {
-            const ids = Array.from(state.expenseFormParticipants);
-            const hasValues = ids.some((id) => Number(state.expenseFormSplitValues[id]) > 0);
-            if (!hasValues) distributeEvenlyInCustomSplit();
-          }
           renderCustomSplitSection();
           validateExpenseSheetForm();
         });
