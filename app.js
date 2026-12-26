@@ -60,6 +60,10 @@
       db = window.firebase.firestore();
       storage = window.firebase.storage ? window.firebase.storage() : null;
 
+      if (state.pendingReadOnlyToken) {
+        openPublicReadOnlyView(state.pendingReadOnlyToken);
+      }
+
       auth.onAuthStateChanged((currentUser) => {
         state.authResolved = true;
         state.currentUser = currentUser;
@@ -118,6 +122,7 @@
 
                 // Real-time sync for the currently open personal Cloud trip
                 if (
+                  !state.isReadOnlyView &&
                   !isSharedTripActive() &&
                   state.tripId &&
                   !cloudAutoSyncTimer &&
@@ -125,6 +130,9 @@
                 ) {
                   const activeRemote = loaded.find((t) => t.id === state.tripId);
                   if (activeRemote) {
+                    if (activeRemote.publicViewToken && !state.publicViewToken) {
+                      state.publicViewToken = activeRemote.publicViewToken;
+                    }
                     const localSig = JSON.stringify({
                       tripName: state.tripName,
                       members: state.members,
@@ -232,17 +240,22 @@
               }
             );
 
-          if (state.pendingJoin) {
-            processPendingJoinSharedTrip();
-          } else if (state.sharedTripId) {
-            attachSharedTripListeners(state.sharedTripId);
+          if (!state.isReadOnlyView && !state.pendingReadOnlyToken) {
+            if (state.pendingJoin) {
+              processPendingJoinSharedTrip();
+            } else if (state.sharedTripId) {
+              attachSharedTripListeners(state.sharedTripId);
+            }
           }
 
           if (!dom.sheetShareTrip.classList.contains("hidden")) {
             renderShareTripSheet();
           }
         } else {
-          detachSharedTripListeners();
+          if (!state.isReadOnlyView) {
+            detachSharedTripListeners();
+            state.sharedTripMeta = null;
+          }
           state.cloudTrips = [];
           state.olderCloudTrips = [];
           state.lastCloudTripDoc = null;
@@ -250,18 +263,18 @@
           state.cloudHistoryLoaded = false;
           state.sharedTripsLoaded = false;
           state.sharedTrips = [];
-          state.sharedTripMeta = null;
           state.friendBook = loadLocalFriendBook();
           state.friendGroups = loadLocalFriendGroups();
           updateQuickActionCounts();
           renderSharedTripBanner();
+          renderReadOnlyBanner();
           renderMembersSection();
           renderExpensesSection();
           renderFriendBookList();
           if (!dom.sheetShareTrip.classList.contains("hidden")) {
             renderShareTripSheet();
           }
-          if (state.pendingJoin) {
+          if (state.pendingJoin && !state.isReadOnlyView && !state.pendingReadOnlyToken) {
             showJoinSharedTripDialog("signin");
           }
         }
@@ -334,6 +347,7 @@
         data.settlementStatus && typeof data.settlementStatus === "object"
           ? { ...data.settlementStatus }
           : {},
+      publicViewToken: typeof data.publicViewToken === "string" ? data.publicViewToken : "",
       members,
       expenses
     };
@@ -372,6 +386,7 @@
         data.settlementStatus && typeof data.settlementStatus === "object"
           ? { ...data.settlementStatus }
           : {},
+      publicViewToken: typeof data.publicViewToken === "string" ? data.publicViewToken : "",
       members,
       expenses: []
     };
@@ -855,6 +870,26 @@
     } catch (_) {}
   }
 
+  function parseReadOnlyParamFromUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const viewToken = (params.get("view") || "").trim();
+      if (viewToken && /^[a-zA-Z0-9_-]{8,128}$/.test(viewToken)) {
+        return viewToken;
+      }
+    } catch (_) {}
+    return "";
+  }
+
+  function clearReadOnlyParamFromUrl() {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("view");
+      const clean = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState(window.history.state || {}, document.title, clean);
+    } catch (_) {}
+  }
+
   function hasTripContent(t) {
     if (!t) return false;
     return (
@@ -866,6 +901,7 @@
   }
 
   function saveActiveDraft(options = {}) {
+    if (state.isReadOnlyView) return;
     try {
       const force = Boolean(options && options.force);
       const currentHasContent = hasTripContent(state);
@@ -926,6 +962,13 @@
     cloudHistoryLoaded: false,
     sharedTripsLoaded: false,
     sharedTrips: [],
+    cloudTripsTab: "shared",
+    publicViewToken: "",
+    isReadOnlyView: false,
+    readOnlyViewToken: "",
+    readOnlyOwnerName: "",
+    readOnlyUpdatedAtMs: 0,
+    pendingReadOnlyToken: parseReadOnlyParamFromUrl(),
     pendingJoin: parseJoinParamsFromUrl(),
     isLoadingCloud: false,
 
@@ -1231,10 +1274,23 @@
 
     // Cloud Trips Sheet
     sheetCloudTrips: document.getElementById("sheetCloudTrips"),
+    cloudTripsTabShared: document.getElementById("cloudTripsTabShared"),
+    cloudTripsTabSharedLabel: document.getElementById("cloudTripsTabSharedLabel"),
+    cloudTripsTabPrivate: document.getElementById("cloudTripsTabPrivate"),
+    cloudTripsTabPrivateLabel: document.getElementById("cloudTripsTabPrivateLabel"),
     cloudTripsLoading: document.getElementById("cloudTripsLoading"),
     cloudTripsEmpty: document.getElementById("cloudTripsEmpty"),
+    cloudTripsEmptyIcon: document.getElementById("cloudTripsEmptyIcon"),
+    cloudTripsEmptyTitle: document.getElementById("cloudTripsEmptyTitle"),
+    cloudTripsEmptyMsg: document.getElementById("cloudTripsEmptyMsg"),
     cloudTripsList: document.getElementById("cloudTripsList"),
     btnLoadMoreCloudTrips: document.getElementById("btnLoadMoreCloudTrips"),
+
+    // Read-Only Banner
+    readOnlyBanner: document.getElementById("readOnlyBanner"),
+    readOnlyBannerTitle: document.getElementById("readOnlyBannerTitle"),
+    readOnlyBannerSub: document.getElementById("readOnlyBannerSub"),
+    btnExitReadOnlyView: document.getElementById("btnExitReadOnlyView"),
 
     // Receipt & Confirm Dialogs
     dialogReceiptPreview: document.getElementById("dialogReceiptPreview"),
@@ -1268,6 +1324,14 @@
     shareCollaboratorsList: document.getElementById("shareCollaboratorsList"),
     btnLeaveSharedTrip: document.getElementById("btnLeaveSharedTrip"),
     btnSaveSharedAsLocalCopy: document.getElementById("btnSaveSharedAsLocalCopy"),
+    shareReadOnlySection: document.getElementById("shareReadOnlySection"),
+    readOnlyLinkActiveWrap: document.getElementById("readOnlyLinkActiveWrap"),
+    readOnlyLinkInput: document.getElementById("readOnlyLinkInput"),
+    btnCopyReadOnlyLink: document.getElementById("btnCopyReadOnlyLink"),
+    btnNativeShareReadOnlyLink: document.getElementById("btnNativeShareReadOnlyLink"),
+    btnDisableReadOnlyView: document.getElementById("btnDisableReadOnlyView"),
+    btnPublishReadOnlyView: document.getElementById("btnPublishReadOnlyView"),
+    btnPublishReadOnlyViewText: document.getElementById("btnPublishReadOnlyViewText"),
 
     // Join Shared Trip Dialog
     dialogJoinSharedTrip: document.getElementById("dialogJoinSharedTrip"),
@@ -1575,6 +1639,7 @@
   }
 
   function scheduleCloudAutoSync() {
+    if (state.isReadOnlyView) return;
     if (!state.currentUser || !db) return;
     if (isSharedTripActive() || !state.tripId) return;
     if (state.members.length === 0 && state.expenses.length === 0) return;
@@ -1709,6 +1774,7 @@
 
   async function saveTripToCloud(options = {}) {
     const silent = Boolean(options && options.silent);
+    if (state.isReadOnlyView) return;
     if (!state.currentUser || !db) {
       if (!silent) showMessage(tr("กรุณาเข้าสู่ระบบด้วย Google ก่อนบันทึกทริป", "Please sign in with Google before saving."));
       return;
@@ -1772,6 +1838,7 @@
         friendsCount: state.members.length,
         expensesCount: state.expenses.length,
         settlementStatus: state.settlementStatus || {},
+        ...(state.publicViewToken ? { publicViewToken: state.publicViewToken } : {}),
         friendsData: serializeMembers(state.members),
         expensesData: state.expenses.map((e) => ({
           id: e.id,
@@ -1998,11 +2065,20 @@
     return `${base}?sharedTrip=${encodeURIComponent(tripId)}&invite=${encodeURIComponent(token)}`;
   }
 
+  function buildPublicViewUrl(token) {
+    const base =
+      window.location.protocol === "file:"
+        ? `${window.location.pathname}`
+        : `${window.location.origin}${window.location.pathname}`;
+    return `${base}?view=${encodeURIComponent(token)}`;
+  }
+
   function isSharedTripActive() {
     return Boolean(state.sharedTripId && state.sharedTripMeta);
   }
 
   function isCurrentUserTripOwner() {
+    if (state.isReadOnlyView) return false;
     if (!isSharedTripActive()) return true;
     return Boolean(
       state.currentUser && state.sharedTripMeta.ownerUid === state.currentUser.uid
@@ -2010,6 +2086,7 @@
   }
 
   function canCurrentUserEditSharedTrip() {
+    if (state.isReadOnlyView) return false;
     if (!isSharedTripActive()) return true;
     if (!state.currentUser) return false;
     if (isCurrentUserTripOwner()) return true;
@@ -2020,6 +2097,7 @@
   }
 
   function canCurrentUserEditExpense(expense) {
+    if (state.isReadOnlyView) return false;
     if (!expense) return canCurrentUserEditSharedTrip();
     if (!isSharedTripActive()) return true;
     if (!state.currentUser) return false;
@@ -2051,6 +2129,7 @@
     if (clearData) {
       cancelCloudAutoSync();
       state.tripId = "";
+      state.publicViewToken = "";
       state.tripName = defaultTripName();
       state.members = [];
       state.expenses = [];
@@ -2090,6 +2169,7 @@
         }
 
         state.sharedTripId = tripId;
+        state.publicViewToken = normalized.publicViewToken || "";
         state.sharedTripMeta = {
           ownerUid: normalized.ownerUid,
           ownerName: normalized.ownerName,
@@ -2251,6 +2331,8 @@
       const finalTripName = (state.tripName || "").trim() || defaultTripName();
       const totalAmount = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
       const nowMs = Date.now();
+      const previousPrivateTripId = state.tripId || "";
+      const carriedPublicToken = state.publicViewToken || "";
 
       const tripRef = db.collection("sharedTrips").doc();
 
@@ -2278,6 +2360,7 @@
         },
         friendsData: serializeMembers(state.members),
         settlementStatus: state.settlementStatus || {},
+        ...(carriedPublicToken ? { publicViewToken: carriedPublicToken } : {}),
         totalAmount,
         expensesCount: state.expenses.length,
         createdAtMs: nowMs,
@@ -2330,6 +2413,7 @@
 
       state.tripId = "";
       state.sharedTripId = tripRef.id;
+      state.publicViewToken = carriedPublicToken;
       state.sharedTripMeta = {
         ownerUid: me.uid,
         ownerName: me.name,
@@ -2350,12 +2434,42 @@
         }
       };
 
+      // Step 3: Remove the old personal Cloud copy ONLY after the shared trip
+      // and all expenses were written successfully, preventing duplicate trips.
+      let privateCleanupWarning = "";
+      if (previousPrivateTripId) {
+        try {
+          await db
+            .collection("users")
+            .doc(me.uid)
+            .collection("trips")
+            .doc(previousPrivateTripId)
+            .delete();
+          state.cloudTrips = state.cloudTrips.filter((t) => t.id !== previousPrivateTripId);
+          state.olderCloudTrips = state.olderCloudTrips.filter((t) => t.id !== previousPrivateTripId);
+        } catch (delErr) {
+          console.warn("Could not remove promoted private trip copy:", delErr);
+          privateCleanupWarning = tr(
+            " (แต่ลบสำเนาส่วนตัวเดิมไม่สำเร็จ ลบได้เองในหน้าประวัติ)",
+            " (old personal copy could not be removed automatically)"
+          );
+        }
+      }
+
       saveActiveDraft();
       attachSharedTripListeners(tripRef.id);
       renderShareTripSheet();
       renderSharedTripBanner();
+      if (!dom.sheetCloudTrips.classList.contains("hidden")) {
+        renderCloudTripsList();
+      }
       updateQuickActionCounts();
-      showMessage(tr("🎉 เปิดโหมดแชร์ทริปและสร้างลิงก์เชิญเรียบร้อย!", "🎉 Shared trip enabled and invite link created!"));
+      showMessage(
+        tr(
+          `🎉 ย้ายเป็นทริปแชร์และสร้างลิงก์เชิญเรียบร้อย!${privateCleanupWarning}`,
+          `🎉 Converted to shared trip and invite link created!${privateCleanupWarning}`
+        )
+      );
     } catch (err) {
       showMessage(tr(`ไม่สามารถสร้างลิงก์แชร์ได้: ${err.message}`, `Failed to create invite link: ${err.message}`));
     } finally {
@@ -2586,9 +2700,371 @@
     state.sharedTripId = "";
     state.sharedTripMeta = null;
     state.tripId = "";
+    state.publicViewToken = "";
     dom.sheetShareTrip.classList.add("hidden");
     recalculateState();
     showMessage(tr("คัดลอกเป็นทริปส่วนตัว (ออฟไลน์) เรียบร้อยแล้ว", "Copied as a personal offline trip."));
+  }
+
+  // ============================================================================
+  // 8.6 Read-Only Public View Link (publicViews/{token})
+  // ============================================================================
+
+  function canManagePublicReadOnlyView() {
+    if (state.isReadOnlyView || !state.currentUser) return false;
+    return !isSharedTripActive() || isCurrentUserTripOwner();
+  }
+
+  async function persistPublicViewTokenOnCurrentTrip(token) {
+    if (!db || !state.currentUser) return;
+    try {
+      if (state.sharedTripId && isCurrentUserTripOwner()) {
+        await db.collection("sharedTrips").doc(state.sharedTripId).update({
+          publicViewToken: token || "",
+          updatedAtMs: Date.now(),
+          updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+        });
+      } else if (state.tripId) {
+        await db
+          .collection("users")
+          .doc(state.currentUser.uid)
+          .collection("trips")
+          .doc(state.tripId)
+          .set({ publicViewToken: token || "" }, { merge: true });
+      }
+    } catch (err) {
+      console.warn("Could not save publicViewToken on trip doc:", err);
+    }
+  }
+
+  async function publishPublicReadOnlyView() {
+    if (!db || !state.currentUser) {
+      showMessage(
+        tr(
+          "กรุณาเข้าสู่ระบบด้วย Google ก่อนสร้างลิงก์ดูอย่างเดียว",
+          "Please sign in with Google before creating a read-only link."
+        )
+      );
+      return;
+    }
+    if (!canManagePublicReadOnlyView()) {
+      showMessage(
+        tr(
+          "เฉพาะเจ้าของทริปเท่านั้นที่สร้างหรืออัปเดตลิงก์ดูอย่างเดียวได้",
+          "Only the trip owner can create or update the read-only link."
+        )
+      );
+      return;
+    }
+    if (state.members.length === 0 && state.expenses.length === 0) {
+      showMessage(
+        tr(
+          "กรุณาเพิ่มสมาชิกหรือค่าใช้จ่ายก่อนสร้างลิงก์ดูอย่างเดียว",
+          "Please add members or expenses before creating a read-only link."
+        )
+      );
+      return;
+    }
+
+    if (dom.btnPublishReadOnlyView) dom.btnPublishReadOnlyView.disabled = true;
+    if (dom.btnPublishReadOnlyViewText) {
+      dom.btnPublishReadOnlyViewText.textContent = tr(
+        "กำลังอัปเดตลิงก์ดูอย่างเดียว...",
+        "Updating read-only link..."
+      );
+    }
+
+    try {
+      const me = getCurrentUserMeta();
+      const token = state.publicViewToken || generateInviteToken();
+      const isNew = !state.publicViewToken;
+      const finalTripName = (state.tripName || "").trim() || defaultTripName();
+      const totalAmount = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const nowMs = Date.now();
+      const viewRef = db.collection("publicViews").doc(token);
+
+      // Step 1: Write parent publicViews doc FIRST so Security Rules can check ownerUid
+      await viewRef.set({
+        tripName: finalTripName,
+        date: new Date().toLocaleString("th-TH"),
+        ownerUid: me.uid,
+        ownerName: me.name,
+        enabled: true,
+        members: serializeMembers(state.members),
+        settlementStatus: state.settlementStatus || {},
+        totalAmount,
+        expensesCount: state.expenses.length,
+        updatedAtMs: nowMs,
+        updatedAt: window.firebase.firestore.FieldValue.serverTimestamp(),
+        ...(isNew
+          ? {
+              createdAtMs: nowMs,
+              createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
+            }
+          : {})
+      });
+
+      // Step 2: Sync expenses subcollection in chunked batches (max 450/batch)
+      const currentIds = new Set(state.expenses.map((e) => e.id));
+      let strippedReceiptCount = 0;
+      const BATCH_LIMIT = 450;
+
+      for (let offset = 0; offset < state.expenses.length; offset += BATCH_LIMIT) {
+        const batch = db.batch();
+        const chunk = state.expenses.slice(offset, offset + BATCH_LIMIT);
+        chunk.forEach((exp) => {
+          const expRef = viewRef.collection("expenses").doc(exp.id);
+          const expPayload = {
+            id: exp.id,
+            title: exp.title,
+            amount: Number(exp.amount || 0),
+            dateMillis: exp.dateMillis,
+            date: toIsoDateString(exp.dateMillis),
+            payerId: exp.payerId,
+            participantIds: exp.participantIds || [],
+            splitMode:
+              exp.splitMode === "exact" || exp.splitMode === "shares"
+                ? exp.splitMode
+                : "headcount",
+            splitValues:
+              exp.splitValues && typeof exp.splitValues === "object"
+                ? exp.splitValues
+                : {},
+            category: exp.category || "",
+            receiptUrl: normalizeReceiptDataUrl(exp.receiptImageBase64),
+            createdByUid: exp.createdByUid || "",
+            createdByName: exp.createdByName || "",
+            createdByAvatar: exp.createdByAvatar || "",
+            createdAtMs: exp.createdAtMs || exp.dateMillis || nowMs,
+            updatedAtMs: nowMs
+          };
+          if (estimateUtf8Bytes(expPayload) > FIRESTORE_SAFE_DOC_BYTES) {
+            expPayload.receiptUrl = null;
+            strippedReceiptCount += 1;
+          }
+          batch.set(expRef, expPayload);
+        });
+        await batch.commit();
+      }
+
+      // Step 3: Remove any stale expense docs from previous snapshot
+      const existingSnap = await viewRef.collection("expenses").get();
+      const staleRefs = [];
+      existingSnap.forEach((docSnap) => {
+        if (!currentIds.has(docSnap.id)) {
+          staleRefs.push(docSnap.ref);
+        }
+      });
+      for (let offset = 0; offset < staleRefs.length; offset += BATCH_LIMIT) {
+        const delBatch = db.batch();
+        staleRefs.slice(offset, offset + BATCH_LIMIT).forEach((ref) => delBatch.delete(ref));
+        await delBatch.commit();
+      }
+
+      state.publicViewToken = token;
+      await persistPublicViewTokenOnCurrentTrip(token);
+      renderShareTripSheet();
+      const note =
+        strippedReceiptCount > 0
+          ? tr(
+              ` (ข้ามรูปสลิปขนาดเกิน 1 MB จำนวน ${strippedReceiptCount} รูป)`,
+              ` (${strippedReceiptCount} oversized receipt(s) omitted)`
+            )
+          : "";
+      showMessage(
+        isNew
+          ? tr(`👁️ สร้างลิงก์ดูอย่างเดียวเรียบร้อย!${note}`, `👁️ Read-only link created!${note}`)
+          : tr(`👁️ อัปเดตข้อมูลลิงก์ดูอย่างเดียวแล้ว!${note}`, `👁️ Read-only link updated!${note}`)
+      );
+    } catch (err) {
+      if (err && err.code === "permission-denied") {
+        showMessage(
+          tr(
+            "ยังไม่ได้ตั้งค่า Firestore Rules สำหรับ publicViews กรุณาเพิ่มกฎ publicViews ใน Firebase Console ก่อนใช้งาน",
+            "Firestore Rules for publicViews are missing. Please add them in Firebase Console."
+          )
+        );
+      } else {
+        showMessage(
+          tr(
+            `ไม่สามารถสร้างลิงก์ดูอย่างเดียวได้: ${err.message}`,
+            `Failed to create read-only link: ${err.message}`
+          )
+        );
+      }
+    } finally {
+      if (dom.btnPublishReadOnlyView) dom.btnPublishReadOnlyView.disabled = false;
+      renderShareTripSheet();
+    }
+  }
+
+  async function disablePublicReadOnlyView() {
+    if (!db || !state.currentUser || !state.publicViewToken) return;
+    if (
+      !window.confirm(
+        tr(
+          "ต้องการปิดลิงก์ดูอย่างเดียวนี้หรือไม่? (คนที่เปิดลิงก์อยู่จะดูข้อมูลไม่ได้จนกว่าจะสร้างใหม่)",
+          "Disable this read-only link? Anyone with the link won't be able to view until re-enabled."
+        )
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await db.collection("publicViews").doc(state.publicViewToken).update({
+        enabled: false,
+        updatedAtMs: Date.now(),
+        updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      });
+      state.publicViewToken = "";
+      await persistPublicViewTokenOnCurrentTrip("");
+      renderShareTripSheet();
+      showMessage(tr("ปิดลิงก์ดูอย่างเดียวเรียบร้อยแล้ว", "Read-only link disabled."));
+    } catch (err) {
+      showMessage(
+        tr(`ไม่สามารถปิดลิงก์ได้: ${err.message}`, `Failed to disable link: ${err.message}`)
+      );
+    }
+  }
+
+  async function openPublicReadOnlyView(token) {
+    if (!db || !token) return;
+    cancelCloudAutoSync();
+    detachSharedTripListeners();
+
+    state.isReadOnlyView = true;
+    state.readOnlyViewToken = token;
+    state.pendingReadOnlyToken = null;
+    state.tripId = "";
+    state.sharedTripId = "";
+    state.sharedTripMeta = null;
+    state.publicViewToken = "";
+    document.body.classList.add("is-readonly");
+
+    try {
+      const viewRef = db.collection("publicViews").doc(token);
+      const docSnap = await viewRef.get();
+      if (!docSnap.exists) {
+        throw new Error("NOT_FOUND");
+      }
+      const data = docSnap.data() || {};
+      if (data.enabled === false) {
+        throw new Error("DISABLED");
+      }
+
+      const expSnap = await viewRef.collection("expenses").get();
+      const loadedExpenses = [];
+      expSnap.forEach((expDoc) => {
+        loadedExpenses.push(normalizeExpenseDoc(expDoc.id, expDoc.data() || {}));
+      });
+      loadedExpenses.sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+
+      const rawMembers = Array.isArray(data.members) ? data.members : [];
+      state.members = rawMembers.map((m) => ({
+        id: m.id || generateId("m_"),
+        name: m.name || "",
+        promptPay: m.promptPay || "",
+        headcount: Math.max(1, Number(m.headcount) || 1),
+        avatarUrl: m.avatarUrl || ""
+      }));
+      state.expenses = loadedExpenses;
+      state.settlementStatus =
+        data.settlementStatus && typeof data.settlementStatus === "object"
+          ? { ...data.settlementStatus }
+          : {};
+      state.tripName = data.tripName || tr("ทริปไม่มีชื่อ", "Untitled Trip");
+      state.readOnlyOwnerName = data.ownerName || "";
+      state.readOnlyUpdatedAtMs = Number(data.updatedAtMs) || 0;
+      if (dom.tripNameInput) dom.tripNameInput.value = state.tripName;
+
+      setView(false);
+      recalculateState({ skipAutoSync: true, skipDraftSave: true });
+      renderReadOnlyBanner();
+    } catch (err) {
+      exitReadOnlyView();
+      if (err && err.message === "DISABLED") {
+        showMessage(
+          tr("ลิงก์ดูสรุปนี้ถูกเจ้าของทริปปิดใช้งานแล้ว", "This read-only link has been disabled by the owner.")
+        );
+      } else if (err && err.message === "NOT_FOUND") {
+        showMessage(
+          tr("ไม่พบทริปจากลิงก์นี้ หรือลิงก์อาจไม่ถูกต้อง", "Trip not found or invalid read-only link.")
+        );
+      } else if (err && err.code === "permission-denied") {
+        showMessage(
+          tr(
+            "ไม่มีสิทธิ์เปิดดูลิงก์นี้ (ลิงก์อาจถูกปิดแล้ว หรือยังไม่ได้ตั้งค่า Firestore Rules สำหรับ publicViews)",
+            "Unable to access this read-only link (it may be disabled or publicViews rules aren't configured)."
+          )
+        );
+      } else {
+        showMessage(
+          tr(
+            `ไม่สามารถเปิดลิงก์ดูสรุปได้: ${err?.message || ""}`,
+            `Failed to open read-only link: ${err?.message || ""}`
+          )
+        );
+      }
+    }
+  }
+
+  function exitReadOnlyView() {
+    state.isReadOnlyView = false;
+    state.readOnlyViewToken = "";
+    state.readOnlyOwnerName = "";
+    state.readOnlyUpdatedAtMs = 0;
+    state.pendingReadOnlyToken = null;
+    document.body.classList.remove("is-readonly");
+    clearReadOnlyParamFromUrl();
+
+    const diskDraft = loadActiveDraft();
+    state.tripId = diskDraft?.tripId || "";
+    state.sharedTripId = diskDraft?.sharedTripId || "";
+    state.sharedTripMeta = null;
+    state.publicViewToken = "";
+    state.tripName = diskDraft?.tripName || defaultTripName();
+    state.members = Array.isArray(diskDraft?.members) ? diskDraft.members : [];
+    state.expenses = Array.isArray(diskDraft?.expenses) ? diskDraft.expenses : [];
+    state.settlementStatus =
+      diskDraft?.settlementStatus && typeof diskDraft.settlementStatus === "object"
+        ? diskDraft.settlementStatus
+        : {};
+    state.draftUpdatedAtMs = Number(diskDraft?.updatedAtMs) || 0;
+    if (dom.tripNameInput) {
+      dom.tripNameInput.value = state.tripName;
+      dom.tripNameInput.readOnly = false;
+    }
+
+    renderReadOnlyBanner();
+    setView(true);
+    recalculateState({ skipAutoSync: true, skipDraftSave: true });
+    if (state.currentUser && state.sharedTripId) {
+      attachSharedTripListeners(state.sharedTripId);
+    }
+  }
+
+  function renderReadOnlyBanner() {
+    if (!dom.readOnlyBanner) return;
+    dom.readOnlyBanner.classList.toggle("hidden", !state.isReadOnlyView);
+    if (!state.isReadOnlyView) return;
+
+    const ownerPart = state.readOnlyOwnerName
+      ? tr(`โดย ${state.readOnlyOwnerName}`, `By ${state.readOnlyOwnerName}`)
+      : "";
+    const timePart = state.readOnlyUpdatedAtMs
+      ? tr(
+          `อัปเดต ${formatThaiDate(state.readOnlyUpdatedAtMs)}`,
+          `Updated ${formatThaiDate(state.readOnlyUpdatedAtMs)}`
+        )
+      : "";
+    const detail = [ownerPart, timePart].filter(Boolean).join(" · ");
+    dom.readOnlyBannerSub.textContent = detail
+      ? `${detail} · ${tr("ดูสลิปและ QR พร้อมเพย์ได้ แก้ไขไม่ได้", "Receipts & PromptPay QR available · view only")}`
+      : tr(
+          "ดูรายละเอียดค่าใช้จ่าย สลิป ยอดโอน และ QR พร้อมเพย์ได้ครบถ้วน",
+          "You can view expenses, receipts, balances, and PromptPay QR"
+        );
   }
 
   // ============================================================================
@@ -3024,10 +3500,17 @@
 
   function openTripFromCloud(trip) {
     if (!trip) return;
+    if (state.isReadOnlyView) {
+      state.isReadOnlyView = false;
+      state.readOnlyViewToken = "";
+      document.body.classList.remove("is-readonly");
+      clearReadOnlyParamFromUrl();
+    }
     if (trip.isShared) {
       cancelCloudAutoSync();
       state.tripId = "";
       state.sharedTripId = trip.id;
+      state.publicViewToken = trip.publicViewToken || "";
       state.sharedTripMeta = {
         ownerUid: trip.ownerUid,
         ownerName: trip.ownerName,
@@ -3053,6 +3536,7 @@
       state.sharedTripId = "";
       state.sharedTripMeta = null;
       state.tripId = trip.id;
+      state.publicViewToken = trip.publicViewToken || "";
       state.tripName = trip.tripName;
       state.members = trip.members;
       state.expenses = trip.expenses;
@@ -3070,6 +3554,7 @@
     state.tripId = "";
     state.sharedTripId = "";
     state.sharedTripMeta = null;
+    state.publicViewToken = "";
     state.tripName = defaultTripName();
     state.members = [];
     state.expenses = [];
@@ -3340,6 +3825,7 @@
   function renderAll() {
     renderHeroSection();
     renderSharedTripBanner();
+    renderReadOnlyBanner();
     renderMembersSection();
     renderExpensesSection();
     renderBalancesSection();
@@ -3353,7 +3839,7 @@
 
   function renderSharedTripBanner() {
     if (!dom.sharedTripBanner) return;
-    const active = isSharedTripActive();
+    const active = !state.isReadOnlyView && isSharedTripActive();
     dom.sharedTripBanner.classList.toggle("hidden", !active);
     if (!active) return;
 
@@ -3395,6 +3881,25 @@
     dom.shareStateSignIn.classList.toggle("hidden", signedIn);
     dom.shareStateSetup.classList.toggle("hidden", !signedIn || active);
     dom.shareStateActive.classList.toggle("hidden", !signedIn || !active);
+
+    if (dom.shareReadOnlySection) {
+      const canShowRo = signedIn && canManagePublicReadOnlyView();
+      dom.shareReadOnlySection.classList.toggle("hidden", !canShowRo);
+      if (canShowRo) {
+        const hasRo = Boolean(state.publicViewToken);
+        if (dom.readOnlyLinkActiveWrap) {
+          dom.readOnlyLinkActiveWrap.classList.toggle("hidden", !hasRo);
+        }
+        if (dom.readOnlyLinkInput) {
+          dom.readOnlyLinkInput.value = hasRo ? buildPublicViewUrl(state.publicViewToken) : "";
+        }
+        if (dom.btnPublishReadOnlyViewText) {
+          dom.btnPublishReadOnlyViewText.textContent = hasRo
+            ? tr("อัปเดตข้อมูลลิงก์ล่าสุด", "Update read-only snapshot")
+            : tr("สร้างลิงก์ดูอย่างเดียว", "Create read-only link");
+        }
+      }
+    }
 
     if (!signedIn) {
       dom.shareTripSheetSubtitle.textContent = tr(
@@ -3531,6 +4036,9 @@
     if (document.activeElement !== dom.tripNameInput) {
       dom.tripNameInput.value = state.tripName;
     }
+    if (dom.tripNameInput) {
+      dom.tripNameInput.readOnly = state.isReadOnlyView;
+    }
     renderTripNameValidation();
     const totalHeadcount = state.members.reduce(
       (sum, m) => sum + Math.max(1, Number(m.headcount) || 1),
@@ -3634,18 +4142,21 @@
 
     dom.membersBubblesList.innerHTML = "";
 
-    const addBtn = document.createElement("button");
-    addBtn.type = "button";
-    addBtn.className = "member-bubble add-bubble";
-    addBtn.innerHTML = `
+    const canEditTrip = canCurrentUserEditSharedTrip();
+    if (canEditTrip) {
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "member-bubble add-bubble";
+      addBtn.innerHTML = `
       <div class="add-bubble-circle">
         <span class="material-symbols-rounded">add</span>
       </div>
       <span class="add-bubble-label">${tr("เพิ่ม", "Add")}</span>
       <div class="member-pp-spacer"></div>
     `;
-    addBtn.addEventListener("click", openAddMemberSheet);
-    dom.membersBubblesList.appendChild(addBtn);
+      addBtn.addEventListener("click", openAddMemberSheet);
+      dom.membersBubblesList.appendChild(addBtn);
+    }
 
     state.members.forEach((member) => {
       const btn = document.createElement("button");
@@ -3763,7 +4274,9 @@
     dom.expensesList.classList.toggle("hidden", !hasExpenses);
 
     if (!hasExpenses) {
-      dom.expensesEmptyMsg.textContent = !canEditTrip
+      dom.expensesEmptyMsg.textContent = state.isReadOnlyView
+        ? tr("ยังไม่มีรายการค่าใช้จ่ายในทริปนี้", "No expenses in this trip yet")
+        : !canEditTrip
         ? tr("ทริปนี้ปิดรับการแก้ไขชั่วคราว", "Editing is temporarily paused for this trip")
         : hasMembers
         ? tr('กด "+ เพิ่มรายการ" เพื่อเริ่มจดบิลและหารค่าใช้จ่าย', 'Tap "+ Add Expense" to start logging bills')
@@ -4518,6 +5031,7 @@
   }
 
   function openEditMemberSheet(member) {
+    if (state.isReadOnlyView) return;
     if (isSharedTripActive() && !canCurrentUserEditSharedTrip()) {
       showMessage(tr("ทริปนี้ปิดรับการแก้ไขชั่วคราว", "Editing is temporarily paused for this trip."));
       return;
@@ -5792,24 +6306,89 @@
       showMessage(tr("กรุณาเข้าสู่ระบบด้วย Google ก่อนดูประวัติ", "Please sign in with Google to view history."));
       return;
     }
+    const privateCount = getAllLoadedCloudTrips().length;
+    const sharedCount = state.sharedTrips.length;
+    if (state.cloudTripsTab === "shared" && sharedCount === 0 && privateCount > 0) {
+      state.cloudTripsTab = "private";
+    } else if (state.cloudTripsTab === "private" && privateCount === 0 && sharedCount > 0) {
+      state.cloudTripsTab = "shared";
+    }
     dom.sheetCloudTrips.classList.remove("hidden");
     loadCloudTrips();
   }
 
   function renderCloudTripsList() {
     dom.cloudTripsLoading.classList.add("hidden");
-    const combined = [...state.sharedTrips, ...getAllLoadedCloudTrips()];
-    const isEmpty = combined.length === 0;
+    const privateTrips = getAllLoadedCloudTrips();
+    const sharedTrips = state.sharedTrips;
+    const activeTab = state.cloudTripsTab === "private" ? "private" : "shared";
+
+    if (dom.cloudTripsTabShared) {
+      const isSharedActive = activeTab === "shared";
+      dom.cloudTripsTabShared.classList.toggle("active", isSharedActive);
+      dom.cloudTripsTabShared.setAttribute("aria-selected", String(isSharedActive));
+    }
+    if (dom.cloudTripsTabPrivate) {
+      const isPrivateActive = activeTab === "private";
+      dom.cloudTripsTabPrivate.classList.toggle("active", isPrivateActive);
+      dom.cloudTripsTabPrivate.setAttribute("aria-selected", String(isPrivateActive));
+    }
+    if (dom.cloudTripsTabSharedLabel) {
+      dom.cloudTripsTabSharedLabel.textContent = tr(
+        `ทริปที่แชร์ (${sharedTrips.length})`,
+        `Shared (${sharedTrips.length})`
+      );
+    }
+    if (dom.cloudTripsTabPrivateLabel) {
+      dom.cloudTripsTabPrivateLabel.textContent = tr(
+        `ทริปส่วนตัว (${privateTrips.length})`,
+        `Personal (${privateTrips.length})`
+      );
+    }
+
+    const visibleTrips = activeTab === "shared" ? sharedTrips : privateTrips;
+    const isEmpty = visibleTrips.length === 0;
     dom.cloudTripsEmpty.classList.toggle("hidden", !isEmpty);
     dom.cloudTripsList.classList.toggle("hidden", isEmpty);
     if (dom.btnLoadMoreCloudTrips) {
-      dom.btnLoadMoreCloudTrips.classList.toggle("hidden", !state.hasMoreCloudTrips || isEmpty);
+      dom.btnLoadMoreCloudTrips.classList.toggle(
+        "hidden",
+        activeTab !== "private" || !state.hasMoreCloudTrips || isEmpty
+      );
     }
 
-    if (isEmpty) return;
+    if (isEmpty) {
+      if (activeTab === "shared") {
+        if (dom.cloudTripsEmptyIcon) dom.cloudTripsEmptyIcon.textContent = "🤝";
+        if (dom.cloudTripsEmptyTitle) {
+          dom.cloudTripsEmptyTitle.textContent = tr("ยังไม่มีทริปที่แชร์", "No shared trips yet");
+        }
+        if (dom.cloudTripsEmptyMsg) {
+          dom.cloudTripsEmptyMsg.textContent = tr(
+            "กดปุ่มแชร์ในหน้าทริป หรือเข้าร่วมผ่านลิงก์เชิญของเพื่อน",
+            "Tap Share on a trip or join using a friend's invite link"
+          );
+        }
+      } else {
+        if (dom.cloudTripsEmptyIcon) dom.cloudTripsEmptyIcon.textContent = "☁️";
+        if (dom.cloudTripsEmptyTitle) {
+          dom.cloudTripsEmptyTitle.textContent = tr(
+            "ยังไม่มีทริปส่วนตัวบน Cloud",
+            "No personal cloud trips yet"
+          );
+        }
+        if (dom.cloudTripsEmptyMsg) {
+          dom.cloudTripsEmptyMsg.textContent = tr(
+            'กด "บันทึก Cloud" เพื่อเก็บข้อมูลทริปไว้ออนไลน์',
+            'Tap "Save Cloud" to back up your trip online'
+          );
+        }
+      }
+      return;
+    }
 
     dom.cloudTripsList.innerHTML = "";
-    combined.forEach((trip) => {
+    visibleTrips.forEach((trip) => {
       const isShared = Boolean(trip.isShared);
       const isOwner = isShared && trip.ownerUid === state.currentUser?.uid;
       const total =
@@ -6160,6 +6739,64 @@
     if (dom.btnSaveSharedAsLocalCopy) {
       dom.btnSaveSharedAsLocalCopy.addEventListener("click", copySharedTripAsLocalTrip);
     }
+    if (dom.btnPublishReadOnlyView) {
+      dom.btnPublishReadOnlyView.addEventListener("click", publishPublicReadOnlyView);
+    }
+    if (dom.btnCopyReadOnlyLink) {
+      dom.btnCopyReadOnlyLink.addEventListener("click", () => {
+        const link = dom.readOnlyLinkInput?.value || "";
+        if (!link) return;
+        copyTextToClipboard(
+          link,
+          tr(
+            "คัดลอกลิงก์ดูอย่างเดียวแล้ว! ส่งให้เพื่อนเปิดดูได้เลย",
+            "Read-only link copied! Send it to anyone to view."
+          )
+        );
+      });
+    }
+    if (dom.btnNativeShareReadOnlyLink) {
+      dom.btnNativeShareReadOnlyLink.addEventListener("click", async () => {
+        const link = dom.readOnlyLinkInput?.value || "";
+        if (!link) return;
+        const shareText = tr(
+          `สรุปค่าใช้จ่ายทริป "${state.tripName}" (ดูอย่างเดียว ไม่ต้องล็อกอิน) 🧾`,
+          `Expense summary for "${state.tripName}" (view only, no login needed) 🧾`
+        );
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: state.tripName, text: shareText, url: link });
+            return;
+          } catch (err) {
+            if (err.name === "AbortError") return;
+          }
+        }
+        copyTextToClipboard(
+          `${shareText}\n${link}`,
+          tr("คัดลอกลิงก์ดูอย่างเดียวแล้ว ส่งเข้าแชทได้เลย!", "Read-only link copied!")
+        );
+      });
+    }
+    if (dom.btnDisableReadOnlyView) {
+      dom.btnDisableReadOnlyView.addEventListener("click", disablePublicReadOnlyView);
+    }
+    if (dom.btnExitReadOnlyView) {
+      dom.btnExitReadOnlyView.addEventListener("click", exitReadOnlyView);
+    }
+    if (dom.cloudTripsTabShared) {
+      dom.cloudTripsTabShared.addEventListener("click", () => {
+        if (state.cloudTripsTab === "shared") return;
+        state.cloudTripsTab = "shared";
+        renderCloudTripsList();
+      });
+    }
+    if (dom.cloudTripsTabPrivate) {
+      dom.cloudTripsTabPrivate.addEventListener("click", () => {
+        if (state.cloudTripsTab === "private") return;
+        state.cloudTripsTab = "private";
+        renderCloudTripsList();
+      });
+    }
 
     // Join Shared Trip Dialog
     if (dom.btnCancelJoinTrip) {
@@ -6182,6 +6819,10 @@
     // Home View Navigation & Controls
     if (dom.btnBackToHome) {
       dom.btnBackToHome.addEventListener("click", () => {
+        if (state.isReadOnlyView) {
+          exitReadOnlyView();
+          return;
+        }
         if (hasTripContent(state)) {
           if ((state.tripName || "").trim()) {
             commitTripName();

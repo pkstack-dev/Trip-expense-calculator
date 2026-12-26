@@ -61,7 +61,7 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261226_3" />
+  <link rel="stylesheet" href="./styles.css?v=20261226_4" />
 </head>
 <body>
   <div class="app-shell">
@@ -422,6 +422,21 @@
             <span data-en="Manage">จัดการ</span>
           </button>
         </div>
+      </section>
+
+      <!-- READ-ONLY PUBLIC VIEW BANNER -->
+      <section id="readOnlyBanner" class="readonly-banner hidden" aria-label="โหมดดูอย่างเดียว" data-en-aria="Read-only mode">
+        <div class="readonly-banner-left">
+          <div class="readonly-banner-status">
+            <span class="material-symbols-rounded">visibility</span>
+            <span id="readOnlyBannerTitle" data-en="View-only mode · No sign-in required">โหมดดูอย่างเดียว · ไม่ต้องล็อกอิน</span>
+          </div>
+          <div class="readonly-banner-sub" id="readOnlyBannerSub" data-en="You can view expenses, receipts, balances, and PromptPay QR">ดูรายละเอียดค่าใช้จ่าย สลิป ยอดโอน และ QR พร้อมเพย์ได้ครบถ้วน</div>
+        </div>
+        <button type="button" id="btnExitReadOnlyView" class="btn-readonly-exit">
+          <span class="material-symbols-rounded">home</span>
+          <span data-en="Home">หน้าแรก</span>
+        </button>
       </section>
 
       <!-- 1. MEMBERS CARD -->
@@ -1005,7 +1020,18 @@
       <div class="sheet-body">
         <div class="sheet-header">
           <h3 id="cloudTripsTitle" class="sheet-title" data-en="Cloud Trip History">ประวัติทริปบน Cloud</h3>
-          <p class="sheet-subtitle" data-en="Tap to load a personal trip or a trip shared with friends">แตะเพื่อโหลดทริปส่วนตัวหรือทริปที่แชร์ร่วมกับเพื่อน</p>
+          <p class="sheet-subtitle" data-en="Switch between shared trips and personal cloud trips">แยกดูระหว่างทริปที่แชร์กับเพื่อน และทริปส่วนตัวบน Cloud</p>
+        </div>
+
+        <div class="history-tabs" role="tablist" aria-label="ประเภทประวัติทริป" data-en-aria="Trip history type">
+          <button type="button" id="cloudTripsTabShared" class="history-tab active" role="tab" aria-selected="true">
+            <span class="material-symbols-rounded">group</span>
+            <span id="cloudTripsTabSharedLabel" data-en="Shared (0)">ทริปที่แชร์ (0)</span>
+          </button>
+          <button type="button" id="cloudTripsTabPrivate" class="history-tab" role="tab" aria-selected="false">
+            <span class="material-symbols-rounded">lock</span>
+            <span id="cloudTripsTabPrivateLabel" data-en="Personal (0)">ทริปส่วนตัว (0)</span>
+          </button>
         </div>
 
         <div id="cloudTripsLoading" class="preview-loading hidden">
@@ -1013,9 +1039,9 @@
         </div>
 
         <div id="cloudTripsEmpty" class="empty-state hidden">
-          <div class="empty-emoji-circle">☁️</div>
-          <h4 class="empty-title" data-en="No trips in Cloud yet">ยังไม่มีประวัติทริปบน Cloud</h4>
-          <p class="empty-message" data-en="Tap &quot;Save Cloud&quot; to back up your trip online">กด "บันทึก Cloud" เพื่อเก็บข้อมูลทริปไว้ออนไลน์</p>
+          <div class="empty-emoji-circle" id="cloudTripsEmptyIcon">☁️</div>
+          <h4 class="empty-title" id="cloudTripsEmptyTitle" data-en="No trips in Cloud yet">ยังไม่มีประวัติทริปบน Cloud</h4>
+          <p class="empty-message" id="cloudTripsEmptyMsg" data-en="Tap &quot;Save Cloud&quot; to back up your trip online">กด "บันทึก Cloud" เพื่อเก็บข้อมูลทริปไว้ออนไลน์</p>
         </div>
 
         <div id="cloudTripsList" class="sheet-scroll-list hidden"></div>
@@ -1094,7 +1120,7 @@
 
           <div class="share-notice-box">
             <span class="material-symbols-rounded">info</span>
-            <span data-en-html="Creates a collaborative trip in <code>sharedTrips</code> without affecting your personal trip history in the Android app">ระบบจะสร้างทริปในโหมดแชร์ (<code>sharedTrips</code>) โดยไม่กระทบประวัติทริปส่วนตัวเดิมในแอป Android</span>
+            <span data-en-html="Moves this trip into collaborative mode (<code>sharedTrips</code>) and removes the old personal Cloud copy if one exists to prevent duplicates">ระบบจะย้ายทริปเข้าโหมดแชร์ (<code>sharedTrips</code>) และลบสำเนาส่วนตัวเดิมบน Cloud อัตโนมัติ (ถ้ามี) เพื่อไม่ให้ขึ้นซ้ำ</span>
           </div>
 
           <button type="button" id="btnCreateSharedTrip" class="btn btn-primary btn-block btn-lg">
@@ -1154,6 +1180,41 @@
               <span data-en="Save a personal offline copy">แยกสำเนาเป็นทริปส่วนตัว (ออฟไลน์)</span>
             </button>
           </div>
+        </div>
+
+        <!-- Read-Only Public Link (for viewers without an account) -->
+        <div id="shareReadOnlySection" class="share-readonly-card hidden">
+          <div class="share-readonly-header">
+            <div class="share-readonly-title">
+              <span class="material-symbols-rounded">visibility</span>
+              <span data-en="Read-only link (no login required)">ลิงก์ดูอย่างเดียว (ไม่ต้องล็อกอิน)</span>
+            </div>
+            <p class="share-readonly-sub" data-en="Let anyone view expenses, receipts/slips, balances, and PromptPay QR without a Google account. Editing is disabled.">ให้เพื่อนเปิดดูรายการค่าใช้จ่าย สลิป/ใบเสร็จ ยอดโอน และ QR พร้อมเพย์ได้ทันทีโดยไม่ต้องมีบัญชี Google (แก้ไขไม่ได้)</p>
+          </div>
+
+          <div id="readOnlyLinkActiveWrap" class="share-readonly-active hidden">
+            <div class="share-link-row">
+              <input type="text" id="readOnlyLinkInput" class="share-link-input" readonly aria-label="ลิงก์ดูอย่างเดียว" data-en-aria="Read-only share link" />
+              <button type="button" id="btnCopyReadOnlyLink" class="icon-filled-btn" title="คัดลอกลิงก์ดูอย่างเดียว" aria-label="คัดลอกลิงก์ดูอย่างเดียว" data-en-title="Copy read-only link" data-en-aria="Copy read-only link">
+                <span class="material-symbols-rounded">content_copy</span>
+              </button>
+            </div>
+            <div class="share-link-actions">
+              <button type="button" id="btnNativeShareReadOnlyLink" class="btn btn-tonal btn-flex">
+                <span class="material-symbols-rounded">share</span>
+                <span data-en="Send view link">ส่งลิงก์ดูสรุป</span>
+              </button>
+              <button type="button" id="btnDisableReadOnlyView" class="btn btn-danger-outline btn-flex">
+                <span class="material-symbols-rounded">link_off</span>
+                <span data-en="Disable link">ปิดลิงก์</span>
+              </button>
+            </div>
+          </div>
+
+          <button type="button" id="btnPublishReadOnlyView" class="btn btn-outlined btn-block">
+            <span class="material-symbols-rounded">public</span>
+            <span id="btnPublishReadOnlyViewText" data-en="Create read-only link">สร้างลิงก์ดูอย่างเดียว</span>
+          </button>
         </div>
       </div>
     </div>
@@ -1354,7 +1415,7 @@
   <script defer src="./i18n.js?v=20261223_1"></script>
   <script defer src="./calculator.js?v=20261225_1"></script>
   <script defer src="./summary-exporter.js?v=20261226_2"></script>
-  <script defer src="./app.js?v=20261226_5"></script>
+  <script defer src="./app.js?v=20261226_6"></script>
   <script>
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       window.addEventListener("load", function () {

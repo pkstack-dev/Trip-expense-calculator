@@ -2701,6 +2701,175 @@ html[data-auth-hint="cloud"] #userProfileWrap {
   gap: 8px;
 }
 
+/* History Tabs (Shared vs Personal) */
+.history-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: var(--surface-variant);
+}
+
+.history-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+  transition: all 0.15s ease;
+}
+
+.history-tab .material-symbols-rounded {
+  font-size: 17px;
+}
+
+.history-tab.active {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="dark"] .history-tab.active {
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* Read-Only Public Share Banner & Sheet Card */
+.readonly-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid rgba(99, 102, 241, 0.38);
+  box-shadow: var(--card-shadow);
+}
+
+.readonly-banner-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.readonly-banner-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--primary);
+  flex-wrap: wrap;
+}
+
+.readonly-banner-status .material-symbols-rounded {
+  font-size: 18px;
+}
+
+.readonly-banner-sub {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.btn-readonly-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 12.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.btn-readonly-exit .material-symbols-rounded {
+  font-size: 16px;
+}
+
+.share-readonly-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface-variant);
+  border: 1px solid var(--outline-variant);
+}
+
+.share-readonly-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.share-readonly-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--on-surface);
+}
+
+.share-readonly-title .material-symbols-rounded {
+  font-size: 18px;
+  color: var(--primary);
+}
+
+.share-readonly-sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--on-surface-variant);
+}
+
+.share-readonly-active {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Strict visual hide for edit-only controls in Read-Only Public View */
+body.is-readonly #btnHeroShareTrip,
+body.is-readonly .quick-actions-wrap,
+body.is-readonly #btnClearTripName,
+body.is-readonly #btnSetToday,
+body.is-readonly #tripNameEditIcon,
+body.is-readonly #btnOpenShareTripSheet,
+body.is-readonly #btnSectionAddExpense,
+body.is-readonly #btnFirstExpense,
+body.is-readonly #btnEmptyAddMember,
+body.is-readonly #btnEmptyAddAllBook,
+body.is-readonly #fabAddExpense,
+body.is-readonly .add-bubble,
+body.is-readonly #sharedTripBanner {
+  display: none !important;
+}
+
+body.is-readonly #tripNameInput {
+  pointer-events: none;
+}
+
+body.is-readonly .member-bubble {
+  cursor: default;
+}
+
+body.is-readonly .main-content {
+  padding-top: 16px;
+}
+
 .collaborator-row {
   display: flex;
   align-items: center;
