@@ -3232,7 +3232,9 @@
         badgeClass = "is-amber";
         dotColor = "#F59E0B";
         dom.btnHomeContinueLatest.onclick = () => {
+          dom.tripNameInput.value = state.tripName;
           setView(false);
+          recalculateState({ skipAutoSync: true, skipDraftSave: true });
           if (state.sharedTripId && state.currentUser) {
             attachSharedTripListeners(state.sharedTripId);
           }
@@ -6143,6 +6145,8 @@
                 ? diskDraft.settlementStatus
                 : {};
             state.draftUpdatedAtMs = Number(diskDraft.updatedAtMs) || 0;
+            dom.tripNameInput.value = state.tripName;
+            recalculateState({ skipAutoSync: true, skipDraftSave: true });
           }
         }
         setView(true);
