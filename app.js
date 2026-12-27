@@ -1381,6 +1381,7 @@
     ppQrReceiverId: document.getElementById("ppQrReceiverId"),
     ppQrAmount: document.getElementById("ppQrAmount"),
     ppQrCanvas: document.getElementById("ppQrCanvas"),
+    ppQrPreviewImg: document.getElementById("ppQrPreviewImg"),
     ppQrHint: document.getElementById("ppQrHint"),
     btnCopyFromQr: document.getElementById("btnCopyFromQr"),
     btnDownloadQrPng: document.getElementById("btnDownloadQrPng"),
@@ -6167,7 +6168,65 @@
         }
       }
     }
+    if (dom.ppQrPreviewImg) {
+      dom.ppQrPreviewImg.src = canvas.toDataURL("image/png");
+    }
+    if (dom.ppQrHint) {
+      dom.ppQrHint.textContent = isIosDevice()
+        ? tr(
+            'กด "บันทึกรูป QR" แล้วเลือก "บันทึกภาพ" เพื่อเก็บลงแอปรูปภาพ (หรือกดค้างที่รูป QR)',
+            'Tap "Save QR" → "Save Image" to save to Photos (or press & hold the QR image)'
+          )
+        : tr(
+            "เปิดแอปธนาคารแล้วสแกน QR นี้ ยอดเงินจะถูกกรอกให้อัตโนมัติ",
+            "Open your banking app and scan this QR — the amount will be filled automatically"
+          );
+    }
     dom.dialogPromptPayQr.classList.remove("hidden");
+  }
+
+  function isIosDevice() {
+    const ua = navigator.userAgent || "";
+    return (
+      /iPad|iPhone|iPod/.test(ua) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+    );
+  }
+
+  function canvasToPngFile(canvas, filename) {
+    const dataUrl = canvas.toDataURL("image/png");
+    const base64 = dataUrl.split(",")[1];
+    const bin = atob(base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return new File([bytes], filename, { type: "image/png" });
+  }
+
+  async function saveOrShareCanvasPng(canvas, filename, shareTitle, desktopSavedMsg, iosLongPressHint) {
+    if (isIosDevice()) {
+      try {
+        const file = canvasToPngFile(canvas, filename);
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: shareTitle
+          });
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+      showMessage(iosLongPressHint);
+      return;
+    }
+
+    const link = document.createElement("a");
+    link.download = filename;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+    showMessage(desktopSavedMsg);
   }
 
   function downloadPromptPayQrPng() {
@@ -6200,12 +6259,18 @@
     ctx.font = "700 30px 'Noto Sans Thai', sans-serif";
     ctx.fillText(`฿${formatAmountTwoDecimals(amount)}`, out.width / 2, 488);
 
-    const link = document.createElement("a");
     const safeName = name.replace(/[^\p{L}\p{N}_-]+/gu, "_") || "promptpay";
-    link.download = `QR_${safeName}_${amount.toFixed(2)}.png`;
-    link.href = out.toDataURL("image/png");
-    link.click();
-    showMessage(tr("บันทึกรูป QR พร้อมเพย์แล้ว!", "Saved PromptPay QR image!"));
+    const filename = `QR_${safeName}_${amount.toFixed(2)}.png`;
+    saveOrShareCanvasPng(
+      out,
+      filename,
+      `PromptPay QR ${name}`,
+      tr("บันทึกรูป QR พร้อมเพย์แล้ว!", "Saved PromptPay QR image!"),
+      tr(
+        'กดค้างที่รูป QR ด้านบนแล้วเลือก "บันทึกลงแอปรูปภาพ" (หรือเปิดใน Safari)',
+        'Press & hold the QR image above and choose "Save to Photos" (or open in Safari)'
+      )
+    );
   }
 
   // --- CSV Export (UTF-8 BOM for Thai Excel compatibility) ---
@@ -6864,11 +6929,17 @@
     const safeName =
       state.tripName.replace(/[^\p{L}\p{N}_-]+/gu, "_").replace(/^_+|_+$/g, "") ||
       "TripSummary";
-    const link = document.createElement("a");
-    link.download = `${safeName}_${Date.now()}.png`;
-    link.href = state.latestSummaryCanvas.toDataURL("image/png");
-    link.click();
-    showMessage(tr("บันทึกรูปภาพเรียบร้อยแล้ว", "Summary image saved!"));
+    const filename = `${safeName}_${Date.now()}.png`;
+    saveOrShareCanvasPng(
+      state.latestSummaryCanvas,
+      filename,
+      state.tripName || "Trip Summary",
+      tr("บันทึกรูปภาพเรียบร้อยแล้ว", "Summary image saved!"),
+      tr(
+        'กดค้างที่รูปพรีวิวด้านบนแล้วเลือก "บันทึกลงแอปรูปภาพ" (หรือกดปุ่มแชร์รูปภาพ)',
+        'Press & hold the preview image above and choose "Save to Photos" (or tap Share Image)'
+      )
+    );
   }
 
   async function shareSummaryImage() {

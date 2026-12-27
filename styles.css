@@ -3451,6 +3451,16 @@ body.is-readonly .main-content {
   justify-content: center;
 }
 
+.pp-qr-preview-img {
+  display: block;
+  width: 260px;
+  height: 260px;
+  max-width: 100%;
+  border-radius: 8px;
+  -webkit-touch-callout: default;
+  user-select: auto;
+}
+
 .pp-qr-hint {
   font-size: 12px;
   color: var(--on-surface-variant);
