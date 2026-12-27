@@ -61,7 +61,7 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261227_2" />
+  <link rel="stylesheet" href="./styles.css?v=20261227_3" />
 </head>
 <body>
   <div class="app-shell">
@@ -240,31 +240,31 @@
           </button>
         </section>
 
-        <!-- Support Developer (Ko-fi) -->
-        <a
-          href="https://ko-fi.com/pkstack"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="home-coffee-link"
-        >
-          <div class="home-coffee-icon" aria-hidden="true">☕</div>
-          <div class="home-coffee-text">
-            <div class="home-coffee-title" data-en="Buy the developer a coffee">เลี้ยงกาแฟผู้พัฒนา</div>
-            <div class="home-coffee-sub" data-en="Enjoying this app? Support further development on Ko-fi">ชอบแอปนี้? เลี้ยงกาแฟเป็นกำลังใจพัฒนาต่อผ่าน Ko-fi</div>
-          </div>
-          <span class="material-symbols-rounded home-guide-link-arrow">open_in_new</span>
-        </a>
+        <!-- Guide & Support Developer (50/50 row) -->
+        <div class="home-footer-cards-row">
+          <a href="./guide.html" class="home-guide-link">
+            <div class="home-guide-link-icon">
+              <span class="material-symbols-rounded">menu_book</span>
+            </div>
+            <div class="home-guide-link-text">
+              <div class="home-guide-link-title" data-en="User Guide">คู่มือการใช้งาน</div>
+              <div class="home-guide-link-sub" data-en="Tips &amp; how to use">วิธีใช้งานแอป</div>
+            </div>
+          </a>
 
-        <a href="./guide.html" class="home-guide-link">
-          <div class="home-guide-link-icon">
-            <span class="material-symbols-rounded">menu_book</span>
-          </div>
-          <div class="home-guide-link-text">
-            <div class="home-guide-link-title" data-en="How to use">วิธีใช้งาน</div>
-            <div class="home-guide-link-sub" data-en="Guide for adding friends, splitting bills, PromptPay QR, and sharing trips">คู่มือเพิ่มเพื่อน หารบิล QR พร้อมเพย์ และแชร์ทริป</div>
-          </div>
-          <span class="material-symbols-rounded home-guide-link-arrow">chevron_right</span>
-        </a>
+          <a
+            href="https://ko-fi.com/pkstack"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="home-coffee-link"
+          >
+            <div class="home-coffee-icon" aria-hidden="true">☕</div>
+            <div class="home-coffee-text">
+              <div class="home-coffee-title" data-en="Buy a coffee">เลี้ยงกาแฟผู้พัฒนา</div>
+              <div class="home-coffee-sub" data-en="Support via Ko-fi">สนับสนุนผ่าน Ko-fi</div>
+            </div>
+          </a>
+        </div>
       </main>
     </section>
 
@@ -1043,13 +1043,13 @@
         </div>
 
         <div class="history-tabs" role="tablist" aria-label="ประเภทประวัติทริป" data-en-aria="Trip history type">
-          <button type="button" id="cloudTripsTabShared" class="history-tab active" role="tab" aria-selected="true">
-            <span class="material-symbols-rounded">group</span>
-            <span id="cloudTripsTabSharedLabel" data-en="Shared (0)">ทริปที่แชร์ (0)</span>
-          </button>
-          <button type="button" id="cloudTripsTabPrivate" class="history-tab" role="tab" aria-selected="false">
+          <button type="button" id="cloudTripsTabPrivate" class="history-tab active" role="tab" aria-selected="true">
             <span class="material-symbols-rounded">lock</span>
             <span id="cloudTripsTabPrivateLabel" data-en="Personal (0)">ทริปส่วนตัว (0)</span>
+          </button>
+          <button type="button" id="cloudTripsTabShared" class="history-tab" role="tab" aria-selected="false">
+            <span class="material-symbols-rounded">group</span>
+            <span id="cloudTripsTabSharedLabel" data-en="Shared (0)">ทริปที่แชร์ (0)</span>
           </button>
         </div>
 
@@ -1464,7 +1464,7 @@
   <script defer src="./i18n.js?v=20261226_1"></script>
   <script defer src="./calculator.js?v=20261225_1"></script>
   <script defer src="./summary-exporter.js?v=20261226_2"></script>
-  <script defer src="./app.js?v=20261227_1"></script>
+  <script defer src="./app.js?v=20261227_2"></script>
   <script>
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       window.addEventListener("load", function () {

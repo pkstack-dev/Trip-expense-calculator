@@ -966,7 +966,7 @@
     cloudHistoryLoaded: false,
     sharedTripsLoaded: false,
     sharedTrips: [],
-    cloudTripsTab: "shared",
+    cloudTripsTab: "private",
     publicViewToken: "",
     isReadOnlyView: false,
     readOnlyViewToken: "",
@@ -3958,77 +3958,100 @@
         : tr("เข้าสู่ระบบเพื่อดึงประวัติจาก Cloud", "Sign in to load Cloud history");
     }
 
-    // Recent preview list (Signed In) vs Guest notice
-    const featuredCloudId =
-      latestSource?.type === "cloud" ? latestSource.trip.id : null;
-    const previewTrips = isSignedIn
-      ? combined.filter((t) => t.id !== featuredCloudId).slice(0, 3)
+    // Recent preview list (Signed In: up to 3 latest Personal + up to 3 latest Shared) vs Guest notice
+    const recentPrivateTrips = isSignedIn
+      ? [...state.cloudTrips]
+          .sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0))
+          .slice(0, 3)
       : [];
+    const recentSharedTrips = isSignedIn
+      ? [...state.sharedTrips]
+          .sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0))
+          .slice(0, 3)
+      : [];
+    const hasRecentAny = recentPrivateTrips.length > 0 || recentSharedTrips.length > 0;
 
     dom.homeRecentCard.classList.toggle(
       "hidden",
-      isFullHomeLoading || !isSignedIn || previewTrips.length === 0
+      isFullHomeLoading || !isSignedIn || !hasRecentAny
     );
     dom.homeGuestNoticeCard.classList.toggle("hidden", isFullHomeLoading || isSignedIn);
 
-    if (isSignedIn && previewTrips.length > 0) {
+    if (isSignedIn && hasRecentAny) {
       dom.homeRecentList.innerHTML = "";
-      previewTrips.forEach((trip) => {
-        const isShared = Boolean(trip.isShared);
-        const isOwner = isShared && trip.ownerUid === user.uid;
-        const expCount = isShared ? trip.expensesCount || 0 : trip.expenses.length;
-        const total =
-          typeof trip.totalAmount === "number"
-            ? trip.totalAmount
-            : trip.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
-        const dateStr = formatTripCardDate(trip);
-        const roleSuffix = !isShared
-          ? tr(`${expCount} รายการ`, pluralEn(expCount, "item"))
-          : !trip.shareEnabled
-          ? tr("ปิดรับแก้ไข", "Editing Closed")
-          : isOwner
-          ? tr("เจ้าของ", "Owner")
-          : tr("ร่วมกรอก", "Editor");
+      const appendRecentGroup = (trips, isSharedGroup) => {
+        if (!trips.length) return;
+        const header = document.createElement("div");
+        header.className = `home-recent-group-label ${isSharedGroup ? "is-shared" : ""}`.trim();
+        header.innerHTML = `<span class="material-symbols-rounded">${isSharedGroup ? "group" : "lock"}</span>`;
+        const labelSpan = document.createElement("span");
+        labelSpan.textContent = isSharedGroup
+          ? tr("ทริปที่แชร์ล่าสุด", "Recent Shared Trips")
+          : tr("ทริปส่วนตัวล่าสุด", "Recent Personal Trips");
+        header.appendChild(labelSpan);
+        dom.homeRecentList.appendChild(header);
 
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "home-recent-row";
+        trips.forEach((trip) => {
+          const isShared = Boolean(trip.isShared);
+          const isOwner = isShared && trip.ownerUid === user.uid;
+          const expCount = isShared ? trip.expensesCount || 0 : trip.expenses.length;
+          const headcount = totalHeadcountOf(trip.members);
+          const total =
+            typeof trip.totalAmount === "number"
+              ? trip.totalAmount
+              : trip.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+          const dateStr = formatTripCardDate(trip);
+          const roleSuffix = !isShared
+            ? tr(`${expCount} รายการ`, pluralEn(expCount, "item"))
+            : !trip.shareEnabled
+            ? tr("ปิดรับแก้ไข", "Editing Closed")
+            : isOwner
+            ? tr("เจ้าของ", "Owner")
+            : tr("ร่วมกรอก", "Editor");
 
-        const iconBox = document.createElement("div");
-        iconBox.className = `home-recent-icon ${isShared ? "is-shared" : ""}`;
-        iconBox.innerHTML = `<span class="material-symbols-rounded">${isShared ? "group" : "history"}</span>`;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "home-recent-row";
 
-        const main = document.createElement("div");
-        main.className = "home-recent-main";
+          const iconBox = document.createElement("div");
+          iconBox.className = `home-recent-icon ${isShared ? "is-shared" : ""}`;
+          iconBox.innerHTML = `<span class="material-symbols-rounded">${isShared ? "group" : "history"}</span>`;
 
-        const nameEl = document.createElement("div");
-        nameEl.className = "home-recent-name";
-        nameEl.textContent = trip.tripName || tr("ทริปไม่มีชื่อ", "Untitled Trip");
+          const main = document.createElement("div");
+          main.className = "home-recent-main";
 
-        const subEl = document.createElement("div");
-        subEl.className = "home-recent-sub";
-        subEl.textContent = dateStr
-          ? tr(
-              `${dateStr} · ${trip.members.length} คน · ${roleSuffix}`,
-              `${dateStr} · ${pluralEn(trip.members.length, "person", "people")} · ${roleSuffix}`
-            )
-          : tr(
-              `${trip.members.length} คน · ${roleSuffix}`,
-              `${pluralEn(trip.members.length, "person", "people")} · ${roleSuffix}`
-            );
+          const nameEl = document.createElement("div");
+          nameEl.className = "home-recent-name";
+          nameEl.textContent = trip.tripName || tr("ทริปไม่มีชื่อ", "Untitled Trip");
 
-        const amtEl = document.createElement("div");
-        amtEl.className = "home-recent-amount";
-        amtEl.textContent = `฿${formatAmount(total)}`;
+          const subEl = document.createElement("div");
+          subEl.className = "home-recent-sub";
+          subEl.textContent = dateStr
+            ? tr(
+                `${dateStr} · ${headcount} คน · ${roleSuffix}`,
+                `${dateStr} · ${pluralEn(headcount, "person", "people")} · ${roleSuffix}`
+              )
+            : tr(
+                `${headcount} คน · ${roleSuffix}`,
+                `${pluralEn(headcount, "person", "people")} · ${roleSuffix}`
+              );
 
-        main.appendChild(nameEl);
-        main.appendChild(subEl);
-        btn.appendChild(iconBox);
-        btn.appendChild(main);
-        btn.appendChild(amtEl);
-        btn.addEventListener("click", () => openTripFromCloud(trip));
-        dom.homeRecentList.appendChild(btn);
-      });
+          const amtEl = document.createElement("div");
+          amtEl.className = "home-recent-amount";
+          amtEl.textContent = `฿${formatAmount(total)}`;
+
+          main.appendChild(nameEl);
+          main.appendChild(subEl);
+          btn.appendChild(iconBox);
+          btn.appendChild(main);
+          btn.appendChild(amtEl);
+          btn.addEventListener("click", () => openTripFromCloud(trip));
+          dom.homeRecentList.appendChild(btn);
+        });
+      };
+
+      appendRecentGroup(recentPrivateTrips, false);
+      appendRecentGroup(recentSharedTrips, true);
     }
   }
 

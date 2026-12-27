@@ -3840,6 +3840,7 @@ body.is-readonly .main-content {
 #homeView.is-cloud-loading .home-shortcuts-row,
 #homeView.is-cloud-loading .home-recent-card,
 #homeView.is-cloud-loading .home-guest-notice,
+#homeView.is-cloud-loading .home-footer-cards-row,
 #homeView.is-cloud-loading .home-coffee-link,
 #homeView.is-cloud-loading .home-guide-link {
   display: none !important;
@@ -4089,6 +4090,31 @@ body.is-readonly .main-content {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.home-recent-group-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--on-surface-variant);
+  padding: 2px 2px 0;
+}
+
+.home-recent-group-label:not(:first-child) {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--outline-variant);
+}
+
+.home-recent-group-label .material-symbols-rounded {
+  font-size: 15px;
+  color: var(--primary);
+}
+
+.home-recent-group-label.is-shared .material-symbols-rounded {
+  color: var(--brand-teal);
 }
 
 .home-recent-row {
@@ -4536,6 +4562,43 @@ body.is-readonly .main-content {
 /* ==========================================================================
    User Guide Link & Guide Page (guide.html)
    ========================================================================== */
+
+.home-footer-cards-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.home-footer-cards-row .home-guide-link,
+.home-footer-cards-row .home-coffee-link {
+  gap: 10px;
+  padding: 12px;
+  min-width: 0;
+}
+
+.home-footer-cards-row .home-guide-link-icon,
+.home-footer-cards-row .home-coffee-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 17px;
+}
+
+.home-footer-cards-row .home-guide-link-title,
+.home-footer-cards-row .home-coffee-title {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-footer-cards-row .home-guide-link-sub,
+.home-footer-cards-row .home-coffee-sub {
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 .home-guide-link {
   display: flex;
